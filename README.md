@@ -10,7 +10,7 @@ This fork develops offline bots and persistent progression for Xbox 360 System L
 
 [Build, install, and restore World at War](waw-offline/README.md) · [Test status and troubleshooting](waw-offline/README.md#test-status)
 
-World at War multiplayer uses a separate botloader and title patch. The legacy CoD Xe project is in the root for the other titles it supports. Its World at War multiplayer module is disabled in this checkout. The WaW package can be built and run independently of CoD Xe.
+The tested setup uses two DashLaunch plugins. The older `codxe.xex` built from this fork handles its other supported titles and skips World at War multiplayer. The separate `botloader.xex` applies this project's WaW multiplayer patch. Current upstream CoD Xe uses per-title modules and is incompatible with this setup when its WaW multiplayer module is active. See [CoD Xe compatibility](waw-offline/README.md#cod-xe-compatibility) before changing your plugin setup.
 
 ## License and credits
 
