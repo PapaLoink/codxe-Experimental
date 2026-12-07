@@ -1,5 +1,8 @@
 # World at War offline multiplayer
 
+> [!CAUTION]
+> **Do not install or use this project until this notice is removed.** The steps below are for the planned fresh-install test on a second physical Xbox 360. Public installation is on hold.
+
 The supported executable is **World at War multiplayer TU7** for Xbox 360, title ID `4156081C`, executable timestamp `4AD7C0EE`. The loader verifies the expected executable bytes before applying the patch. Compatibility with other executables and console kernel builds requires separate testing.
 
 ## What you need

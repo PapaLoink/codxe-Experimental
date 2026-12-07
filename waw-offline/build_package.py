@@ -15,6 +15,7 @@ from ffpack import decode_bytes, encode
 
 ROOT = Path(__file__).resolve().parent
 BOTLOADER = ROOT / "botloader"
+INSTALL_HOLD = ROOT / "DO-NOT-INSTALL.txt"
 STOCK_IMAGE_HASH = "9463e1e3b4f36e67044e3ec51c98ce2d64f67405f3167385384d194a9940d9e8"
 MENU_HASHES = {
     "ui_mp.ff": (
@@ -106,6 +107,8 @@ def build_package(inputs, output):
         files.update({game / name: data for name, data in menus.items()})
         for name in ("bot_spawn.gsc", "waw_xp.gsc"):
             files[mod / "scripts" / "mp" / name] = (ROOT / "scripts" / name).read_bytes()
+        if INSTALL_HOLD.is_file():
+            files[Path(INSTALL_HOLD.name)] = INSTALL_HOLD.read_bytes()
 
         package = temp / "install"
         for name, data in files.items():
@@ -119,10 +122,13 @@ def build_package(inputs, output):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    hold = INSTALL_HOLD.read_text(encoding="utf-8").strip() if INSTALL_HOLD.is_file() else None
+    parser = argparse.ArgumentParser(description=__doc__, epilog=hold)
     parser.add_argument("inputs", type=Path, help="directory containing the four stock TU7 build inputs")
     parser.add_argument("output", type=Path, help="new directory for the local-only install tree")
     args = parser.parse_args()
+    if hold:
+        print(hold, file=sys.stderr)
     build_package(args.inputs.resolve(), args.output.resolve())
 
 

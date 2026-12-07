@@ -1,5 +1,8 @@
 # CoD Xe Experimental
 
+> [!CAUTION]
+> **Do not install or use this project until this notice is removed.** A fresh install on a second physical Xbox 360 is planned. Public installation is on hold until that test is complete.
+
 This fork develops offline bots and persistent progression for Xbox 360 System Link multiplayer. The first target is **Call of Duty: World at War multiplayer TU7** on a physical Xbox 360. Broader game support is a project goal.
 
 ## World at War
