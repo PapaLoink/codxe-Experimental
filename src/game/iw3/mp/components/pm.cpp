@@ -1,8 +1,6 @@
 #include "pch.h"
+#include "events.h"
 #include "pm.h"
-
-#define PM_NOCLIP 2
-#define PM_UFO 3
 
 namespace iw3
 {
@@ -48,21 +46,6 @@ void PM_FoliageSounds_Hook(pmove_t *pm)
 }
 
 Detour Pmove_Detour;
-Detour PmoveSingle_Detour;
-
-void PmoveSingle_Hook(pmove_t *pm)
-{
-    if (pm->ps->pm_type == PM_UFO)
-    {
-        // Fix UFO prediction desync: this mode skips the walking history update, so client and server can retain
-        // different old velocities. Clear them before stock movement to prevent different inertia calculations.
-        pm->ps->oldVelocity[0] = 0.0f;
-        pm->ps->oldVelocity[1] = 0.0f;
-    }
-
-    PmoveSingle_Detour.GetOriginal<decltype(PmoveSingle)>()(pm);
-}
-
 // https://github.com/kejjjjj/iw3sptool/blob/17b669233a1ad086deed867469dc9530b84c20e6/iw3sptool/bg/bg_pmove.cpp#L11
 void Pmove_Hook(pmove_t *pm)
 {
@@ -110,28 +93,30 @@ void DrawFixedFPS()
     R_AddCmdDrawText(buff, 16, cgMedia->bigDevFont, x, y, 1.0, 1.0, 0.0, colorWhiteRGBA, 0);
 }
 
-void pm::OnDvarInit()
-{
-    pm_multi_bounce = Dvar_RegisterBool("pm_multi_bounce", false, DVAR_CODINFO, "Enable multi-bounces");
-
-    // This allows FPS-dependent physics
-    pm_pc_mp_velocity_snap = Dvar_RegisterBool("pm_pc_mp_velocity_snap", false, DVAR_CODINFO,
-                                               "Enable PC Multiplayer style velocity snapping (round to nearest). ");
-
-    pm_fixed_fps_enable = Dvar_RegisterBool("pm_fixed_fps_enable", false, 0, "Enable fixed FPS mode");
-    pm_fixed_fps = Dvar_RegisterInt("pm_fixed_fps", 250, 0, 1000, 0, "Fixed FPS value");
-}
-
-void pm::OnCGDrawActive(int)
-{
-    if (pm_fixed_fps_enable->current.enabled)
-    {
-        DrawFixedFPS();
-    }
-}
-
 pm::pm()
 {
+    Events::OnDvarInit(
+        []
+        {
+            pm_multi_bounce = Dvar_RegisterBool("pm_multi_bounce", false, DVAR_CODINFO, "Enable multi-bounces");
+
+            // This allows FPS-dependent physics
+            pm_pc_mp_velocity_snap =
+                Dvar_RegisterBool("pm_pc_mp_velocity_snap", false, DVAR_CODINFO,
+                                  "Enable PC Multiplayer style velocity snapping (round to nearest). ");
+
+            pm_fixed_fps_enable = Dvar_RegisterBool("pm_fixed_fps_enable", false, 0, "Enable fixed FPS mode");
+            pm_fixed_fps = Dvar_RegisterInt("pm_fixed_fps", 250, 0, 1000, 0, "Fixed FPS value");
+        });
+
+    Events::OnCG_DrawActive(
+        []()
+        {
+            if (pm_fixed_fps_enable->current.enabled)
+            {
+                DrawFixedFPS();
+            }
+        });
 
     // Requires jump_slowdownEnable to be set to 0
     PM_FoliageSounds_Detour = Detour(PM_FoliageSounds, PM_FoliageSounds_Hook);
@@ -140,11 +125,17 @@ pm::pm()
     Sys_SnapVector_Detour = Detour(Sys_SnapVector, Sys_SnapVector_Hook);
     Sys_SnapVector_Detour.Install();
 
-    PmoveSingle_Detour = Detour(PmoveSingle, PmoveSingle_Hook);
-    PmoveSingle_Detour.Install();
-
     Pmove_Detour = Detour(Pmove, Pmove_Hook);
     Pmove_Detour.Install();
+}
+
+pm::~pm()
+{
+    PM_FoliageSounds_Detour.Remove();
+
+    Sys_SnapVector_Detour.Remove();
+
+    Pmove_Detour.Remove();
 }
 } // namespace mp
 } // namespace iw3

@@ -10,8 +10,8 @@ void ApplyBounceDepatch()
 {
     // PM_StepSlideMove
     // https://xoxor4d.github.io/research/mw2-bounce/
-    ppc::Nop(0x8232B250);
-    ppc::Nop(0x8232B254);
+    *(volatile uint32_t *)0x8232B250 = 0x60000000;
+    *(volatile uint32_t *)0x8232B254 = 0x60000000;
 }
 
 Detour Weapon_RocketLauncher_Fire_Detour;
@@ -41,6 +41,11 @@ pm::pm()
 
     Weapon_RocketLauncher_Fire_Detour = Detour(Weapon_RocketLauncher_Fire, Weapon_RocketLauncher_Fire_Hook);
     Weapon_RocketLauncher_Fire_Detour.Install();
+}
+
+pm::~pm()
+{
+    Weapon_RocketLauncher_Fire_Detour.Remove();
 }
 } // namespace sp
 } // namespace iw4

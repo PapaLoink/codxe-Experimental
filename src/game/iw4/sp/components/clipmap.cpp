@@ -17,15 +17,26 @@ void Load_clipMap_t_Hook(bool atStreamStart)
 
     auto mapEnts = (*varclipMap_t)->mapEnts;
 
-    const std::string fileName = map_ents::GetFileNameForAssetName(mapEnts->name);
-    const std::string overridePath = Config::ResolveModPath(fileName.c_str());
-    if (overridePath.empty())
+    // Dump map entities if enabled
+    if (Config::dump_map_ents)
     {
-        return;
+        std::string dumpPath = va("%s\\%s.ents", DUMP_DIR, mapEnts->name); // IW4x naming convention
+        std::replace(dumpPath.begin(), dumpPath.end(), '/', '\\');
+        filesystem::write_file_to_disk(dumpPath.c_str(), mapEnts->entityString, mapEnts->numEntityChars - 1);
+        DbgPrint("Dumped map ents to: %s\n", dumpPath.c_str());
     }
 
+    // Check for mod override
+    std::string modBasePath = Config::GetModBasePath();
+    if (modBasePath.empty())
+        return;
+
+    // Build path to override file
+    std::string overridePath = va("%s\\%s.ents", modBasePath.c_str(), mapEnts->name);
+    std::replace(overridePath.begin(), overridePath.end(), '/', '\\');
+
     // Try to load override file
-    std::string fileContent = filesystem::ReadFileToString(overridePath);
+    std::string fileContent = filesystem::read_file_to_string(overridePath);
     if (fileContent.empty())
         return;
 
@@ -47,6 +58,11 @@ clipmap::clipmap()
 {
     Load_clipMap_t_Detour = Detour(Load_clipMap_t, Load_clipMap_t_Hook);
     Load_clipMap_t_Detour.Install();
+}
+
+clipmap::~clipmap()
+{
+    Load_clipMap_t_Detour.Remove();
 }
 } // namespace sp
 } // namespace iw4

@@ -1,12 +1,27 @@
 #include "pch.h"
+#include "command.h"
 #include "events.h"
 #include "cmds.h"
-#include "mods.h"
 
 namespace iw3
 {
 namespace mp
 {
+void Cmd_Dumpraw_f()
+{
+    XAssetHeader files[2048];
+    auto count = DB_GetAllXAssetOfType_FastFile(ASSET_TYPE_RAWFILE, files, 2048);
+
+    for (int i = 0; i < count; i++)
+    {
+        auto rawfile = files[i].rawfile;
+        std::string asset_name = rawfile->name;
+        std::replace(asset_name.begin(), asset_name.end(), '/', '\\'); // Replace forward slashes with backslashes
+        filesystem::write_file_to_disk((std::string(DUMP_DIR) + "\\" + asset_name).c_str(), rawfile->buffer,
+                                       rawfile->len);
+    }
+}
+
 // Client commands
 
 void Cmd_UFO_f(gentity_s *ent)
@@ -106,11 +121,12 @@ bool Cmd_ExecFromFastFile_Hook(int localClientNum, int controllerIndex, const ch
                                                                                          controllerIndex, filename);
     };
 
-    const std::string path = ModList::ResolvePath(filename);
-    if (path.empty())
+    // Check if mod is active
+    std::string modBasePath = Config::GetModBasePath();
+    if (modBasePath.empty())
         return callOriginal();
 
-    std::string contents = filesystem::ReadFileToString(path);
+    std::string contents = filesystem::read_file_to_string(modBasePath + "\\" + filename);
     if (contents.empty())
         return callOriginal();
 
@@ -126,6 +142,15 @@ cmds::cmds()
 
     Cmd_ExecFromFastFile_Detour = Detour(Cmd_ExecFromFastFile, Cmd_ExecFromFastFile_Hook);
     Cmd_ExecFromFastFile_Detour.Install();
+
+    command::add("dumpraw", Cmd_Dumpraw_f);
+}
+
+cmds::~cmds()
+{
+    ClientCommand_Detour.Remove();
+
+    Cmd_ExecFromFastFile_Detour.Remove();
 }
 } // namespace mp
 } // namespace iw3

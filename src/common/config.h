@@ -2,21 +2,34 @@
 
 #include "pch.h"
 
-extern const char *const MOD_DIR;
+extern const char *CONFIG_PATH;
+extern const char *MOD_DIR;
+extern const char *DUMP_DIR;
+
+bool DirectoryExists(const char *path);
+bool FileExists(const char *path);
+bool ReadFileToString(const char *path, std::string &outString);
 
 class Config : public Module
 {
   public:
     Config();
+    ~Config();
 
-    static bool MountDataRoot(const char *path);
-    static const char *GetDataRoot();
-    static const char *GetActiveMod();
-    static std::string ResolveModPath(const char *relativePath);
-    static std::string ResolveDataPath(const char *relativePath);
+    const char *get_name() override
+    {
+        return "Config";
+    }
+
+    static std::string active_mod;
+    static std::string mod_base_path;
+    static bool dump_rawfile;
+    static bool dump_map_ents;
+
+    static std::string GetModBasePath();
+    static const char *GetModBasePathCStr();
 
   private:
-    static char active_mod[MAX_PATH];
-
     bool LoadFromJson(const char *jsonBuffer, DWORD bufferSize);
+    bool LoadFromFile(const char *path);
 };

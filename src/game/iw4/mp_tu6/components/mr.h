@@ -10,9 +10,11 @@ class MovementRecorder : public Module
 {
   public:
     MovementRecorder();
-
-    static void OnCGDrawActive(int localClientNum);
-    static void OnCmdInit();
+    ~MovementRecorder();
+    const char *get_name() override
+    {
+        return "MovementRecorder";
+    };
     static bool TAS_Enabled();
     static void MovementRecorder::On_CG_Init();
 };

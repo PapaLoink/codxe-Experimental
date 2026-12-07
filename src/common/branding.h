@@ -4,17 +4,18 @@
 #include "version.h"
 namespace branding
 {
-inline const char *GetBrandingString(const char *activeMod = Config::GetActiveMod())
+inline const char *GetBrandingString()
 {
     static char brandingBuffer[256];
 
-    if (activeMod[0] == '\0')
+    if (Config::active_mod.empty())
     {
-        _snprintf_s(brandingBuffer, sizeof(brandingBuffer), "CoD ^2Xe^7 %s", GIT_VERSION);
+        _snprintf_s(brandingBuffer, sizeof(brandingBuffer), "CoD ^2Xe^7 r%d", BUILD_NUMBER);
     }
     else
     {
-        _snprintf_s(brandingBuffer, sizeof(brandingBuffer), "CoD ^2Xe^7 %s\nMod: %s", GIT_VERSION, activeMod);
+        _snprintf_s(brandingBuffer, sizeof(brandingBuffer), "CoD ^2Xe^7 r%d\nMod: %s", BUILD_NUMBER,
+                    Config::active_mod.c_str());
     }
 
     return brandingBuffer;

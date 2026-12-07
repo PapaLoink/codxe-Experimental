@@ -1,181 +1,132 @@
 #include "pch.h"
 #include "events.h"
 
-#include "assets.h"
-#include "cg.h"
-#include "cj_tas.h"
-#include "clipmap.h"
-#include "collision.h"
-#include "debug_draw.h"
-#include "command.h"
-#include "console.h"
-#include "gsc.h"
-#include "gsc_functions.h"
-#include "image_loader.h"
-#include "mpsp.h"
-#include "mirror_world.h"
-#include "mods.h"
-#include "pm.h"
-#include "sv_bots.h"
-#include "usermaps.h"
-
 namespace iw3
 {
 namespace mp
 {
-namespace
-{
-typedef void (*EventHandler)();
-typedef void (*CGDrawHandler)(int localClientNum);
-
-typedef void (*AssetLinkHandler)(XAsset *asset);
-
-const AssetLinkHandler assetLinkHandlers[] = {
-    assets::OnAssetLink,
-    mpsp::OnAssetLink,
-    image_loader::OnAssetLink,
-};
-
-const CGDrawHandler cgDrawActiveHandlers[] = {
-    cg::OnCGDrawActive, cj_tas::OnCGDrawActive,    clipmap::OnCGDrawActive,
-    pm::OnCGDrawActive, DebugDraw::OnCGDrawActive, Collision::OnCGDrawActive,
-};
-
-const EventHandler cgInitHandlers[] = {
-    cj_tas::OnCGInit,
-    clipmap::OnCGInit,
-    Collision::OnCGInit,
-};
-
-const EventHandler delayStreamLoadHandlers[] = {
-    image_loader::OnDelayStreamLoad,
-};
-
-const EventHandler vmShutdownHandlers[] = {
-    GSC::OnVMShutdown,
-    GSCFunctions::OnVMShutdown,
-    sv_bots::OnVMShutdown,
-};
-
-const EventHandler dvarInitHandlers[] = {
-    cg::OnDvarInit,        cj_tas::OnDvarInit,  clipmap::OnDvarInit, MirrorWorld::OnDvarInit,
-    Collision::OnDvarInit, ModList::OnDvarInit, pm::OnDvarInit,      Usermaps::OnDvarInit,
-};
-
-const EventHandler cmdInitHandlers[] = {
-    command::OnCmdInit,
-};
-
-const EventHandler uiRefreshHandlers[] = {
-    console::OnUIRefresh,
-};
-} // namespace
+std::vector<std::function<void()>> Events::cg_drawactive_callbacks;
 
 void Events::CG_DrawActive_Hook(int localClientNum)
 {
     // Call original function first
     CG_DrawActive_Detour.GetOriginal<decltype(&CG_DrawActive_Hook)>()(localClientNum);
 
-    for (size_t i = 0; i < ARRAYSIZE(cgDrawActiveHandlers); ++i)
+    for (auto it = cg_drawactive_callbacks.begin(); it != cg_drawactive_callbacks.end(); ++it)
     {
-        cgDrawActiveHandlers[i](localClientNum);
+        (*it)();
     }
 }
 
+void Events::OnCG_DrawActive(const std::function<void()> &callback)
+{
+    cg_drawactive_callbacks.emplace_back(callback);
+}
+
 Detour Events::CG_DrawActive_Detour;
+
+std::vector<std::function<void()>> Events::cg_init_callbacks;
 
 void Events::CG_Init_Hook(int localClientNum, int serverMessageNum, int serverCommandSequence, int clientNum)
 {
     // Call original function first
     CG_Init_Detour.GetOriginal<CG_Init_t>()(localClientNum, serverMessageNum, serverCommandSequence, clientNum);
 
-    for (size_t i = 0; i < ARRAYSIZE(cgInitHandlers); ++i)
+    for (auto it = cg_init_callbacks.begin(); it != cg_init_callbacks.end(); ++it)
     {
-        cgInitHandlers[i]();
+        (*it)();
     }
+}
+
+void Events::OnCG_Init(const std::function<void()> &callback)
+{
+    cg_init_callbacks.emplace_back(callback);
 }
 
 Detour Events::CG_Init_Detour;
 
-void Events::Load_DelayStream_Hook()
+std::vector<std::function<void()>> Events::vmshutdown_callbacks;
+
+void Events::Scr_ShutdownSystem_Hook(unsigned __int8 sys)
 {
-    Load_DelayStream_Detour.GetOriginal<Load_DelayStream_t>()();
-
-    for (size_t i = 0; i < ARRAYSIZE(delayStreamLoadHandlers); ++i)
+    for (auto it = vmshutdown_callbacks.begin(); it != vmshutdown_callbacks.end(); ++it)
     {
-        delayStreamLoadHandlers[i]();
-    }
-}
-
-Detour Events::Load_DelayStream_Detour;
-
-void Events::Scr_ShutdownSystem_Hook(int bComplete)
-{
-    if (bComplete)
-    {
-        for (size_t i = 0; i < ARRAYSIZE(vmShutdownHandlers); ++i)
-        {
-            vmShutdownHandlers[i]();
-        }
+        (*it)();
     }
 
     // Call original function after callbacks
-    Scr_ShutdownSystem_Detour.GetOriginal<Scr_ShutdownSystem_t>()(bComplete);
+    Scr_ShutdownSystem_Detour.GetOriginal<Scr_ShutdownSystem_t>()(sys);
+}
+
+void Events::OnVMShutdown(const std::function<void()> &callback)
+{
+    vmshutdown_callbacks.emplace_back(callback);
 }
 
 Detour Events::Scr_ShutdownSystem_Detour;
+
+std::vector<std::function<void()>> Events::dvarinit_callbacks;
 
 void Events::Com_InitDvars_Hook()
 {
     // Let the game initialize its dvar subsystem first, then register plugin dvars before engine init continues.
     Com_InitDvars_Detour.GetOriginal<Com_InitDvars_t>()();
 
-    for (size_t i = 0; i < ARRAYSIZE(dvarInitHandlers); ++i)
+    for (auto it = dvarinit_callbacks.begin(); it != dvarinit_callbacks.end(); ++it)
     {
-        dvarInitHandlers[i]();
+        (*it)();
     }
+
+    dvarinit_callbacks.clear();
+}
+
+void Events::OnDvarInit(const std::function<void()> &callback)
+{
+    dvarinit_callbacks.emplace_back(callback);
 }
 
 Detour Events::Com_InitDvars_Detour;
+
+std::vector<std::function<void()>> Events::cmdinit_callbacks;
 
 void Events::Cmd_Init_Hook()
 {
     // Call original function first so the command subsystem is ready.
     Cmd_Init_Detour.GetOriginal<Cmd_Init_t>()();
 
-    for (size_t i = 0; i < ARRAYSIZE(cmdInitHandlers); ++i)
+    for (auto it = cmdinit_callbacks.begin(); it != cmdinit_callbacks.end(); ++it)
     {
-        cmdInitHandlers[i]();
+        (*it)();
     }
+
+    cmdinit_callbacks.clear();
+}
+
+void Events::OnCmdInit(const std::function<void()> &callback)
+{
+    cmdinit_callbacks.emplace_back(callback);
 }
 
 Detour Events::Cmd_Init_Detour;
+
+std::vector<std::function<void()>> Events::ui_refresh_callbacks;
 
 void Events::UI_Refresh_Hook(int localClientNum)
 {
     UI_Refresh_Detour.GetOriginal<decltype(UI_Refresh)>()(localClientNum);
 
-    for (size_t i = 0; i < ARRAYSIZE(uiRefreshHandlers); ++i)
+    for (auto it = ui_refresh_callbacks.begin(); it != ui_refresh_callbacks.end(); ++it)
     {
-        uiRefreshHandlers[i]();
+        (*it)();
     }
+}
+
+void Events::OnUIRefresh(const std::function<void()> &callback)
+{
+    ui_refresh_callbacks.emplace_back(callback);
 }
 
 Detour Events::UI_Refresh_Detour;
-
-XAssetEntryPoolEntry *Events::DB_LinkXAssetEntry_Hook(XAssetEntryPoolEntry *newEntry, int allowOverride)
-{
-    XAsset *asset = &newEntry->entry.asset;
-
-    for (size_t i = 0; i < ARRAYSIZE(assetLinkHandlers); ++i)
-    {
-        assetLinkHandlers[i](asset);
-    }
-
-    return DB_LinkXAssetEntry_Detour.GetOriginal<DB_LinkXAssetEntry_t>()(newEntry, allowOverride);
-}
-
-Detour Events::DB_LinkXAssetEntry_Detour;
 
 Events::Events()
 {
@@ -184,9 +135,6 @@ Events::Events()
 
     CG_Init_Detour = Detour(CG_Init, CG_Init_Hook);
     CG_Init_Detour.Install();
-
-    Load_DelayStream_Detour = Detour(Load_DelayStream, Load_DelayStream_Hook);
-    Load_DelayStream_Detour.Install();
 
     Scr_ShutdownSystem_Detour = Detour(Scr_ShutdownSystem, Scr_ShutdownSystem_Hook);
     Scr_ShutdownSystem_Detour.Install();
@@ -199,9 +147,24 @@ Events::Events()
 
     UI_Refresh_Detour = Detour(UI_Refresh, UI_Refresh_Hook);
     UI_Refresh_Detour.Install();
-
-    DB_LinkXAssetEntry_Detour = Detour(DB_LinkXAssetEntry, DB_LinkXAssetEntry_Hook);
-    DB_LinkXAssetEntry_Detour.Install();
 }
+
+Events::~Events()
+{
+    CG_DrawActive_Detour.Remove();
+    CG_Init_Detour.Remove();
+    Scr_ShutdownSystem_Detour.Remove();
+    Com_InitDvars_Detour.Remove();
+    Cmd_Init_Detour.Remove();
+    UI_Refresh_Detour.Remove();
+
+    cg_drawactive_callbacks.clear();
+    cg_init_callbacks.clear();
+    vmshutdown_callbacks.clear();
+    dvarinit_callbacks.clear();
+    cmdinit_callbacks.clear();
+    ui_refresh_callbacks.clear();
+}
+
 } // namespace mp
 } // namespace iw3

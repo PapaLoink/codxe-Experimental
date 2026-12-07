@@ -1,5 +1,5 @@
 #include "pch.h"
-#include "common/brush_collision_tracker.h"
+#include "events.h"
 #include "clipmap.h"
 
 namespace iw3
@@ -8,37 +8,37 @@ namespace mp
 {
 dvar_s *noclip_brushes = nullptr;
 
-void RemoveBrushCollision(unsigned int index)
+static std::array<uint32_t, USHRT_MAX + 1> brushContents;
+
+void SaveBrushContents()
 {
-    if (cm->brushes[index].contents & CONTENTS_PLAYERCLIP)
+    assert(cm->isInUse);
+    assert(static_cast<size_t>(cm->numBrushes) <= brushContents.size());
+
+    for (int i = 0; i < cm->numBrushes; ++i)
     {
-        brush_collision_tracker::MarkModified(index);
-        cm->brushes[index].contents &= ~CONTENTS_PLAYERCLIP;
+        brushContents[i] = cm->brushes[i].contents;
     }
 }
 
 void RestoreBrushContents()
 {
     assert(cm->isInUse);
+    assert(static_cast<size_t>(cm->numBrushes) <= brushContents.size());
 
-    for (unsigned int i = 0; i < cm->numBrushes; ++i)
+    for (int i = 0; i < cm->numBrushes; ++i)
     {
-        if (brush_collision_tracker::WasModified(i))
-        {
-            cm->brushes[i].contents |= CONTENTS_PLAYERCLIP;
-        }
+        cm->brushes[i].contents = brushContents[i];
     }
-
-    brush_collision_tracker::Clear();
 }
 
 void RemoveAllBrushCollision()
 {
     assert(cm->isInUse);
 
-    for (unsigned int i = 0; i < cm->numBrushes; ++i)
+    for (int i = 0; i < cm->numBrushes; ++i)
     {
-        RemoveBrushCollision(i);
+        cm->brushes[i].contents &= ~CONTENTS_PLAYERCLIP; // Disable collision for all brushes
     }
 }
 
@@ -54,17 +54,6 @@ std::vector<int> ParseSpaceSeparatedInts(const std::string &str)
     }
 
     return result;
-}
-
-void clipmap::OnDvarInit()
-{
-    noclip_brushes = Dvar_RegisterString("noclip_brushes", "", DVAR_CODINFO,
-                                         "Space separated list of brushes to disable collision on.");
-}
-
-void clipmap::OnCGInit()
-{
-    brush_collision_tracker::Clear();
 }
 
 void clipmap::HandleBrushCollisionChange()
@@ -91,18 +80,25 @@ void clipmap::HandleBrushCollisionChange()
                     DbgPrint("Error: Invalid brush index: %d\n", idx);
                     continue;
                 }
-                RemoveBrushCollision(idx);
+                cm->brushes[idx].contents &= ~CONTENTS_PLAYERCLIP; // Disable collision
             }
         }
     }
 }
 
-void clipmap::OnCGDrawActive(int)
+clipmap::clipmap()
 {
-    HandleBrushCollisionChange();
+    Events::OnDvarInit(
+        []
+        {
+            noclip_brushes = Dvar_RegisterString("noclip_brushes", "", DVAR_CODINFO,
+                                                 "Space separated list of brushes to disable collision on.");
+        });
+    Events::OnCG_Init(SaveBrushContents);
+    Events::OnCG_DrawActive(clipmap::HandleBrushCollisionChange);
 }
 
-clipmap::clipmap()
+clipmap::~clipmap()
 {
 }
 } // namespace mp

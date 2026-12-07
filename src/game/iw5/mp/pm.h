@@ -10,8 +10,12 @@ class PlayerMovement : public Module
 {
   public:
     PlayerMovement();
+    ~PlayerMovement();
 
-    static void OnDvarInit();
+    const char *get_name() override
+    {
+        return "PlayerMovement";
+    };
 };
 } // namespace mp
 } // namespace iw5

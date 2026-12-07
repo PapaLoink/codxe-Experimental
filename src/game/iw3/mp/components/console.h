@@ -11,8 +11,12 @@ class console : public Module
 {
   public:
     console();
+    ~console();
 
-    static void OnUIRefresh();
+    const char *get_name() override
+    {
+        return "console";
+    }
 
     static void frame();
     static void toggle();

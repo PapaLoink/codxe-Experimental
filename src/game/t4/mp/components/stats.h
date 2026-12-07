@@ -10,10 +10,12 @@ class stats : public Module
 {
   public:
     stats();
+    ~stats();
 
-    static void OnCmdInit();
-    static void LoadOfflineStats(int localClientNum);
-    static void RestoreLiveStats();
+    const char *get_name() override
+    {
+        return "stats";
+    }
 };
 } // namespace mp
 } // namespace t4

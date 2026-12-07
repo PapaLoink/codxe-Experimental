@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "gsc_fields.h"
+#include "unordered_map"
 
 const unsigned int CLIENT_FIELD_MASK = 0xC000;
 
@@ -103,7 +104,7 @@ void Scr_GetObjectField_Hook(unsigned int classnum, unsigned int entnum, unsigne
     }
 }
 
-GSCFields::GSCFields()
+gsc_fields::gsc_fields()
 {
     GScr_AddFieldsForClient_Detour = Detour(GScr_AddFieldsForClient, GScr_AddFieldsForClient_Hook);
     GScr_AddFieldsForClient_Detour.Install();
@@ -113,6 +114,13 @@ GSCFields::GSCFields()
 
     Scr_GetObjectField_Detour = Detour(Scr_GetObjectField, Scr_GetObjectField_Hook);
     Scr_GetObjectField_Detour.Install();
+}
+
+gsc_fields::~gsc_fields()
+{
+    GScr_AddFieldsForClient_Detour.Remove();
+    Scr_SetClientField_Detour.Remove();
+    Scr_GetObjectField_Detour.Remove();
 }
 } // namespace mp
 } // namespace qos

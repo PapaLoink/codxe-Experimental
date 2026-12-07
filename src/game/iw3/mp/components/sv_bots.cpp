@@ -1,4 +1,6 @@
 #include "pch.h"
+#include "events.h"
+#include "g_scr_main.h"
 #include "sv_bots.h"
 
 namespace iw3
@@ -18,23 +20,9 @@ struct BotMovementInfo_t
 
 BotMovementInfo_t g_botai[MAX_CLIENTS];
 
-static BotMovementInfo_t &GetBotState(scr_entref_t entref)
-{
-    GetPlayerEntity(entref);
-    if (entref.entnum >= MAX_CLIENTS)
-        Scr_ObjectError("client index is out of range");
-
-    return g_botai[entref.entnum];
-}
-
 static void CleanBotArray()
 {
     ZeroMemory(&g_botai, sizeof(g_botai));
-}
-
-void sv_bots::OnVMShutdown()
-{
-    CleanBotArray();
 }
 
 Detour G_SelectWeaponIndex_Detour;
@@ -49,12 +37,10 @@ void G_SelectWeaponIndex_Hook(int clientNum, int iWeaponIndex)
 Detour SV_BotUserMove_Detour;
 void SV_BotUserMove_Stub(client_t *cl)
 {
-    if (!cl || !cl->gentity)
+    if (!cl->gentity)
         return;
 
     const int clientNum = cl - svsHeader->clients;
-    if (clientNum < 0 || clientNum >= MAX_CLIENTS)
-        return;
 
     usercmd_s cmd;
     memset(&cmd, 0, sizeof(cmd));
@@ -93,16 +79,16 @@ void SV_BotUserMove_Stub(client_t *cl)
             const float maxabs = absX > absY ? absX : absY;
             if (maxabs > 0.0f)
             {
-                move_pos[0] = move_pos[0] * (SCHAR_MAX / maxabs);
-                move_pos[1] = move_pos[1] * (SCHAR_MAX / maxabs);
+                move_pos[0] = move_pos[0] * (127.0f / maxabs);
+                move_pos[1] = move_pos[1] * (127.0f / maxabs);
             }
 
             // Floor and invert Y to fit movement requirements
             move_pos[0] = floorf(move_pos[0]);
             move_pos[1] = -floorf(move_pos[1]);
 
-            cmd.forwardmove = ((int)move_pos[0]) & UCHAR_MAX;
-            cmd.rightmove = ((int)move_pos[1]) & UCHAR_MAX;
+            cmd.forwardmove = ((int)move_pos[0]) & 0xFF;
+            cmd.rightmove = ((int)move_pos[1]) & 0xFF;
 
             if (!g_botai[clientNum].doMove)
             {
@@ -115,7 +101,7 @@ void SV_BotUserMove_Stub(client_t *cl)
         if (g_botai[clientNum].is_mirroring_client)
         {
             const int mirror_num = g_botai[clientNum].mirror_client_num;
-            if (mirror_num >= 0 && mirror_num < MAX_CLIENTS)
+            if (mirror_num < MAX_CLIENTS)
             {
                 const usercmd_s &lastUsercmd = svsHeader->clients[mirror_num].lastUsercmd;
                 cmd.buttons = lastUsercmd.buttons;
@@ -146,23 +132,23 @@ const BotAction_t BotActions[] = {{"gostand", KEY_MASK_JUMP},          {"gocrouc
                                   {"leanright", KEY_MASK_LEANRIGHT},   {"ads", KEY_MASK_ADS_MODE | KEY_MASK_ADS},
                                   {"holdbreath", KEY_MASK_HOLDBREATH}, {"activate", KEY_MASK_USE}};
 
-void Scr_BotMoveTo(scr_entref_t entref)
+static void Scr_BotMoveTo(scr_entref_t entref)
 {
-    BotMovementInfo_t &bot = GetBotState(entref);
+    GetPlayerEntity(entref);
 
     if (Scr_GetNumParam() != 1)
         Scr_Error("Usage: <bot> botMoveTo(<vec3 position>);");
 
     float moveTo[3];
     Scr_GetVector(0, moveTo);
-    bot.moveTo[0] = moveTo[0];
-    bot.moveTo[1] = moveTo[1];
-    bot.doMove = 1;
+    g_botai[entref.entnum].moveTo[0] = moveTo[0];
+    g_botai[entref.entnum].moveTo[1] = moveTo[1];
+    g_botai[entref.entnum].doMove = 1;
 }
 
-void Scr_BotAction(scr_entref_t entref)
+static void Scr_BotAction(scr_entref_t entref)
 {
-    BotMovementInfo_t &bot = GetBotState(entref);
+    GetPlayerEntity(entref);
 
     if (Scr_GetNumParam() != 1)
         Scr_Error("Usage: <bot> botAction(<action>);");
@@ -177,9 +163,9 @@ void Scr_BotAction(scr_entref_t entref)
         if (!stricmp(&action[1], BotActions[i].action))
         {
             if (action[0] == '+')
-                bot.buttons |= BotActions[i].key;
+                g_botai[entref.entnum].buttons |= BotActions[i].key;
             else
-                bot.buttons &= ~(BotActions[i].key);
+                g_botai[entref.entnum].buttons &= ~(BotActions[i].key);
 
             return;
         }
@@ -195,21 +181,22 @@ void Scr_BotAction(scr_entref_t entref)
     Scr_ParamError(0, va("Unknown bot action. Must be one of:%s.", buffer));
 }
 
-void Scr_BotStop(scr_entref_t entref)
+static void Scr_BotStop(scr_entref_t entref)
 {
-    BotMovementInfo_t &bot = GetBotState(entref);
+    GetPlayerEntity(entref);
 
     if (Scr_GetNumParam() != 0)
         Scr_Error("Usage: <bot> botStop();");
 
-    bot.buttons = 0;
-    bot.is_mirroring_client = false;
-    bot.doMove = 0;
+    g_botai[entref.entnum].buttons = 0;
+    g_botai[entref.entnum].is_mirroring_client = false;
+    g_botai[entref.entnum].doMove = 0;
 }
 
-void Scr_BotMirror(scr_entref_t entref)
+static void Scr_BotMirror(scr_entref_t entref)
 {
-    BotMovementInfo_t &bot = GetBotState(entref);
+    // Validate self is a player entity
+    GetPlayerEntity(entref);
 
     if (Scr_GetNumParam() != 1)
         Scr_Error("Usage: <bot> BotMirror(<client>);");
@@ -219,16 +206,13 @@ void Scr_BotMirror(scr_entref_t entref)
         Scr_Error("not a player");
 
     const int clientNum = targetEntity->client - g_clients;
-    if (clientNum < 0 || clientNum >= MAX_CLIENTS)
-        Scr_ParamError(0, "client index is out of range");
-
     if (entref.entnum == clientNum)
     {
         Scr_Error("BotMirror: a bot cannot mirror itself.");
     }
 
-    bot.is_mirroring_client = true;
-    bot.mirror_client_num = clientNum;
+    g_botai[entref.entnum].is_mirroring_client = true;
+    g_botai[entref.entnum].mirror_client_num = clientNum;
 }
 
 static char s_pendingBotName[32];
@@ -249,7 +233,7 @@ void SV_UserinfoChanged_Hook(client_t *cl)
     SV_UserinfoChanged_Detour.GetOriginal<SV_UserinfoChanged_t>()(cl);
 }
 
-void GScr_AddTestClient()
+static void GScr_AddTestClient()
 {
     if (Scr_GetNumParam() == 1)
     {
@@ -287,7 +271,7 @@ void SV_CalcPings_Stub()
 {
     static const dvar_s *sv_maxclients = Dvar_FindMalleableVar("sv_maxclients");
 
-    for (int i = 0; i < sv_maxclients->current.integer && i < MAX_CLIENTS; i++)
+    for (int i = 0; i < sv_maxclients->current.integer; i++)
     {
         client_t *cl = &svs->clients[i];
 
@@ -358,6 +342,26 @@ sv_bots::sv_bots()
 
     SV_CalcPings_Detour = Detour(SV_CalcPings, SV_CalcPings_Stub);
     SV_CalcPings_Detour.Install();
+
+    Scr_AddFunction("addtestclient", GScr_AddTestClient, 0);
+
+    Scr_AddMethod("botmoveto", Scr_BotMoveTo, 0);
+    Scr_AddMethod("botaction", Scr_BotAction, 0);
+    Scr_AddMethod("botmirror", Scr_BotMirror, 0);
+    Scr_AddMethod("botstop", Scr_BotStop, 0);
+
+    Events::OnVMShutdown(CleanBotArray);
+}
+
+sv_bots::~sv_bots()
+{
+    G_SelectWeaponIndex_Detour.Remove();
+    SV_BotUserMove_Detour.Remove();
+    SV_UserinfoChanged_Detour.Remove();
+    SV_CalcPings_Detour.Remove();
+
+    CleanBotArray();
+    s_pendingBotName[0] = '\0';
 }
 } // namespace mp
 } // namespace iw3

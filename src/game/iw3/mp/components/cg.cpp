@@ -1,8 +1,7 @@
 #include "pch.h"
+#include "events.h"
 #include "cj_tas.h"
 #include "cg.h"
-#include "mods.h"
-#include "stats.h"
 
 namespace iw3
 {
@@ -48,17 +47,7 @@ void R_DrawAllDynEnt_Hook(const GfxViewInfo *viewInfo)
 
 void DrawBranding()
 {
-    char brandingWithBuild[256];
-    const std::string activeMod = ModList::GetActiveName();
-    if (activeMod.empty())
-    {
-        _snprintf_s(brandingWithBuild, ARRAYSIZE(brandingWithBuild), _TRUNCATE, "CoD ^2Xe^7 %s", GIT_VERSION);
-    }
-    else
-    {
-        _snprintf_s(brandingWithBuild, ARRAYSIZE(brandingWithBuild), _TRUNCATE, "CoD ^2Xe^7 %s\nMod: %s", GIT_VERSION,
-                    activeMod.c_str());
-    }
+    const char *brandingWithBuild = branding::GetBrandingString();
 
     float color[4] = {1.0, 1.0, 1.0, 0.4};
 
@@ -111,40 +100,14 @@ const char *UI_SafeTranslateString_Hook(char *reference)
 
 Detour Menus_OpenByName_Detour;
 
-void SetSplitScreenClassNames(UiContext *dc)
+void Menus_OpenByName_Hook(UiContext *dc, const char *menuName)
 {
-    const unsigned int controllerIndex = CL_ControllerIndexFromClientNum(dc->localClientNum);
-    if (controllerIndex >= 4)
-        return;
-
-    const auto &names = gamerSettings[controllerIndex].customClass;
-    for (size_t slot = 0; slot < ARRAYSIZE(names); ++slot)
-    {
-        char variable[] = "codxe_class_name1";
-        char defaultName[] = "@CLASS_SLOT1";
-        variable[sizeof(variable) - 2] += static_cast<char>(slot);
-        defaultName[sizeof(defaultName) - 2] += static_cast<char>(slot);
-        const char *name = names[slot];
-        UILocalVar_SetString(UILocalVar_FindOrCreate(&dc->localVars, variable), *name ? name : defaultName);
-    }
-}
-
-int Menus_OpenByName_Hook(UiContext *dc, const char *menuName)
-{
-    // Unfetched stat reads open "Downloading game settings" on local client 0.
-    // Prepare each player before team/class menu activation evaluates stat expressions.
-    if (dc && (strncmp(menuName, "changeclass", 11) == 0 || strcmp(menuName, "team_marinesopfor_splitscreen") == 0))
-        Stats::EnsureOfflineStats(dc->localClientNum);
-
-    if (dc && strcmp(menuName, "changeclass_splitscreen") == 0)
-        SetSplitScreenClassNames(dc);
-
-    if (dc && strcmp(menuName, "live_cac_popup") == 0)
-        Stats::BeginSplitScreenClassEdit(dc);
-
-    // The full map menu exposes maps missing from the split-screen list.
-    const char *targetMenu = strcmp(menuName, "settings_map_splitscreen") == 0 ? "settings_map" : menuName;
-    const int opened = Menus_OpenByName_Detour.GetOriginal<decltype(Menus_OpenByName)>()(dc, targetMenu);
+    if (strcmp(menuName, "settings_map_splitscreen") == 0)
+        // Splitscreen map list only contains a subset of maps
+        // Opening the full map settings menu allows selecting any map
+        Menus_OpenByName_Detour.GetOriginal<decltype(Menus_OpenByName)>()(dc, "settings_map");
+    else
+        Menus_OpenByName_Detour.GetOriginal<decltype(Menus_OpenByName)>()(dc, menuName);
 
     // Increase the maximum number of clients in xboxlive private match and systemlink from 18 > 24
     if (strcmp(menuName, "menu_xboxlive_privatelobby") == 0)
@@ -155,15 +118,13 @@ int Menus_OpenByName_Hook(UiContext *dc, const char *menuName)
     {
         Cbuf_AddText(0, "set sv_maxclients 24");
     }
-
-    return opened;
 }
 
 static const float colorWhiteRGBA[4] = {1.0f, 1.0f, 1.0f, 1.0f};
 
-void CG_DrawPlayerInfo(int localClientNum)
+void CG_DrawPlayerInfo()
 {
-    auto ps = CG_GetPredictedPlayerState(localClientNum);
+    auto ps = CG_GetPredictedPlayerState(0);
     int speed2D = static_cast<int>(sqrtf(ps->velocity[0] * ps->velocity[0] + ps->velocity[1] * ps->velocity[1]));
 
     char buff[256];
@@ -182,40 +143,41 @@ void CG_DrawPlayerInfo(int localClientNum)
     R_AddCmdDrawText(buff, 256, sharedUiInfo->assets.consoleFont, x, y, 1.0, 1.0, 0.0, colorWhiteRGBA, 0);
 }
 
-void cg::OnDvarInit()
-{
-    // Default to true for idle gun sway
-    // This is the default behavior in the original game.
-    bg_bobIdle = Dvar_RegisterBool("bg_bobIdle", true, 0, "Idle gun sway");
-
-    Dvar_RegisterBool("r_drawDynEnts", true, 0, "Draw dynamic entities");
-
-    cg_scoreboardLabel_Score = Dvar_RegisterString("cg_scoreboardLabel_Score", "", DVAR_FLAG_NONE,
-                                                   "Override label for 'Score' column on scoreboard");
-
-    cg_scoreboardLabel_Kills = Dvar_RegisterString("cg_scoreboardLabel_Kills", "", DVAR_FLAG_NONE,
-                                                   "Override label for 'Kills' column on scoreboard");
-
-    cg_scoreboardLabel_Assists = Dvar_RegisterString("cg_scoreboardLabel_Assists", "", DVAR_FLAG_NONE,
-                                                     "Override label for 'Assists' column on scoreboard");
-
-    cg_scoreboardLabel_Deaths = Dvar_RegisterString("cg_scoreboardLabel_Deaths", "", DVAR_FLAG_NONE,
-                                                    "Override label for 'Deaths' column on scoreboard");
-
-    cg_draw_player_info =
-        Dvar_RegisterBool("cg_draw_player_info", false, 0, "Draw player info (origin, viewangles, speed) on screen");
-}
-
-void cg::OnCGDrawActive(int localClientNum)
-{
-    if (cg_draw_player_info->current.enabled)
-    {
-        CG_DrawPlayerInfo(localClientNum);
-    }
-}
-
 cg::cg()
 {
+    Events::OnDvarInit(
+        []
+        {
+            // Default to true for idle gun sway
+            // This is the default behavior in the original game.
+            bg_bobIdle = Dvar_RegisterBool("bg_bobIdle", true, 0, "Idle gun sway");
+
+            Dvar_RegisterBool("r_drawDynEnts", true, 0, "Draw dynamic entities");
+
+            cg_scoreboardLabel_Score = Dvar_RegisterString("cg_scoreboardLabel_Score", "", DVAR_FLAG_NONE,
+                                                           "Override label for 'Score' column on scoreboard");
+
+            cg_scoreboardLabel_Kills = Dvar_RegisterString("cg_scoreboardLabel_Kills", "", DVAR_FLAG_NONE,
+                                                           "Override label for 'Kills' column on scoreboard");
+
+            cg_scoreboardLabel_Assists = Dvar_RegisterString("cg_scoreboardLabel_Assists", "", DVAR_FLAG_NONE,
+                                                             "Override label for 'Assists' column on scoreboard");
+
+            cg_scoreboardLabel_Deaths = Dvar_RegisterString("cg_scoreboardLabel_Deaths", "", DVAR_FLAG_NONE,
+                                                            "Override label for 'Deaths' column on scoreboard");
+
+            cg_draw_player_info = Dvar_RegisterBool("cg_draw_player_info", false, 0,
+                                                    "Draw player info (origin, viewangles, speed) on screen");
+        });
+
+    Events::OnCG_DrawActive(
+        []()
+        {
+            if (cg_draw_player_info->current.enabled)
+            {
+                CG_DrawPlayerInfo();
+            }
+        });
 
     Menus_OpenByName_Detour = Detour(Menus_OpenByName, Menus_OpenByName_Hook);
     Menus_OpenByName_Detour.Install();
@@ -235,6 +197,16 @@ cg::cg()
 
     UI_SafeTranslateString_Detour = Detour(UI_SafeTranslateString, UI_SafeTranslateString_Hook);
     UI_SafeTranslateString_Detour.Install();
+}
+
+cg::~cg()
+{
+    Menus_OpenByName_Detour.Remove();
+    UI_DrawBuildNumber_Detour.Remove();
+    UI_SafeTranslateString_Detour.Remove();
+    BG_CalculateWeaponPosition_IdleAngles_Detour.Remove();
+    BG_CalculateView_IdleAngles_Detour.Remove();
+    R_DrawAllDynEnt_Detour.Remove();
 }
 } // namespace mp
 } // namespace iw3

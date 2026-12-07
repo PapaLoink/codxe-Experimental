@@ -10,12 +10,12 @@ class clipmap : public Module
 {
   public:
     clipmap();
+    ~clipmap();
 
-    static void OnDvarInit();
-    static void OnCGInit();
-    static void OnCGDrawActive(int);
-
-  private:
+    const char *get_name() override
+    {
+        return "clipmap";
+    };
     static void HandleBrushCollisionChange();
 };
 } // namespace mp

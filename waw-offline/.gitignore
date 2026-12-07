@@ -1,0 +1,15 @@
+/inputs/
+/out/
+/.venv/
+/native/*.exe
+/native/*.bin
+/native/*.xdb
+/native/*.pe
+/native/*.map
+launch.ini
+profiles/
+*.mpdata
+*.stats
+*.grants
+xp_*.txt
+__pycache__/

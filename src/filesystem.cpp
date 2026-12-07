@@ -1,142 +1,95 @@
 #include "pch.h"
 
+#ifndef INVALID_FILE_ATTRIBUTES
+#define INVALID_FILE_ATTRIBUTES ((DWORD) - 1)
+#endif
+
 namespace filesystem
 {
-namespace
-{
-void NormalizePathSeparators(char *path)
-{
-    for (; *path; ++path)
-    {
-        if (*path == '/')
-            *path = '\\';
-    }
-}
+const char WINDOWS_PATH_SEPARATOR = '\\';
+const char UNIX_PATH_SEPARATOR = '/';
 
-} // namespace
-
-std::string JoinPath(const char *basePath, const char *relativePath)
-{
-    std::string path = basePath ? basePath : "";
-    const char *relative = relativePath ? relativePath : "";
-
-    const bool baseHasSeparator = !path.empty() && (path[path.size() - 1] == '\\' || path[path.size() - 1] == '/');
-    const bool relativeHasSeparator = relative[0] == '\\' || relative[0] == '/';
-
-    if (!path.empty() && relative[0] != '\0' && !baseHasSeparator && !relativeHasSeparator)
-        path += '\\';
-    else if (baseHasSeparator && relativeHasSeparator)
-        ++relative;
-
-    path += relative;
-    if (!path.empty())
-        NormalizePathSeparators(&path[0]);
-
-    return path;
-}
-
-void CreateDirectories(const char *path)
+void create_nested_dirs(const char *path)
 {
     if (!path || !*path)
         return;
 
-    std::string directory = path;
-    NormalizePathSeparators(&directory[0]);
+    char temp_path[256];
+    strncpy(temp_path, path, sizeof(temp_path) - 1);
+    temp_path[sizeof(temp_path) - 1] = '\0';
 
-    char *p = &directory[0];
-    const size_t drive = directory.find(":\\");
-    if (drive != std::string::npos)
-        p += drive + 2; // Skip any mounted device name, including codxe: and game:.
+    char *p = temp_path;
+
+    // Skip leading drive letter (e.g., "C:\") or "game:\" prefix
+    if ((p[0] && p[1] == ':') || strncmp(p, "game:\\", 6) == 0)
+        p += (p[1] == ':' ? 3 : 6); // Move past "C:\" or "game:\"
 
     for (; *p; p++)
     {
         if (*p == '\\' || *p == '/')
         {
             *p = '\0';
-            _mkdir(directory.c_str()); // Attempt to create the directory
+            _mkdir(temp_path); // Attempt to create the directory
             *p = '\\';
         }
     }
 
-    _mkdir(directory.c_str()); // Create final directory
-}
-
-void CreateParentDirectories(const char *path)
-{
-    if (!path || !*path)
-        return;
-
-    std::string directory = path;
-    NormalizePathSeparators(&directory[0]);
-
-    const size_t lastSeparator = directory.find_last_of('\\');
-    if (lastSeparator == std::string::npos)
-        return;
-
-    if (lastSeparator && directory[lastSeparator - 1] == ':')
-        return;
-
-    directory.erase(lastSeparator);
-    CreateDirectories(directory.c_str());
+    _mkdir(temp_path); // Create final directory
 }
 
 /**
  * Writes data to a file on disk.
  *
- * @param filePath The full path to the file to write.
+ * @param file_path The full path to the file to write.
  * @param data The data to write.
- * @param dataSize The size of
- * the data in bytes.
+ * @param data_size The size of the data in bytes.
  * @return 1 if successful, 0 if failed.
  */
-int WriteFileToDisk(const char *filePath, const char *data, size_t dataSize)
+int write_file_to_disk(const char *file_path, const char *data, size_t data_size)
 {
-    if (!filePath || !data || dataSize == 0)
+    if (!file_path || !data || data_size == 0)
     {
-        DbgPrint("WriteFileToDisk: Invalid parameters!\n");
+        DbgPrint("write_file_to_disk: Invalid parameters!\n");
         return 0;
     }
 
-    CreateParentDirectories(filePath);
+    // Ensure the directory exists
+    char dir_path[256];
+    strncpy(dir_path, file_path, sizeof(dir_path));
+    char *last_slash = strrchr(dir_path, '\\');
+    if (last_slash)
+    {
+        *last_slash = '\0';
+        create_nested_dirs(dir_path);
+    }
 
     // Write data to file
-    FILE *file = fopen(filePath, "wb");
+    FILE *file = fopen(file_path, "wb");
     if (file)
     {
-        fwrite(data, 1, dataSize, file);
+        fwrite(data, 1, data_size, file);
         fclose(file);
-        DbgPrint("Successfully wrote file: %s\n", filePath);
+        DbgPrint("Successfully wrote file: %s\n", file_path);
         return 1;
     }
     else
     {
-        DbgPrint("Failed to write file: %s\n", filePath);
+        DbgPrint("Failed to write file: %s\n", file_path);
         return 0;
     }
 }
 
-bool FileExists(const char *filePath)
+// Function to check if a file exists
+bool file_exists(const std::string &file_path)
 {
-    if (!filePath || !*filePath)
-        return false;
-
-    const DWORD attributes = GetFileAttributesA(filePath);
-    return attributes != static_cast<DWORD>(-1) && !(attributes & FILE_ATTRIBUTE_DIRECTORY);
-}
-
-bool DirectoryExists(const char *directoryPath)
-{
-    if (!directoryPath || !*directoryPath)
-        return false;
-
-    const DWORD attributes = GetFileAttributesA(directoryPath);
-    return attributes != static_cast<DWORD>(-1) && (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+    std::ifstream file(file_path.c_str());
+    return file.good();
 }
 
 // Function to read a file's contents into a string
-std::string ReadFileToString(const std::string &filePath)
+std::string read_file_to_string(const std::string &file_path)
 {
-    std::ifstream file(filePath, std::ios::binary);
+    std::ifstream file(file_path, std::ios::binary);
     if (!file)
     {
         return "";
@@ -145,5 +98,98 @@ std::string ReadFileToString(const std::string &filePath)
     std::string content((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
     file.close();
     return content;
+}
+
+std::vector<std::string> list_files_in_directory(const std::string &directory)
+{
+    std::vector<std::string> filenames;
+    WIN32_FIND_DATAA findFileData;
+    HANDLE hFind = FindFirstFileA((directory + "\\*").c_str(), &findFileData);
+
+    if (hFind == INVALID_HANDLE_VALUE)
+    {
+        DbgPrint("ERROR: Directory '%s' does not exist or cannot be accessed.\n", directory.c_str());
+        return filenames; // Return empty vector
+    }
+
+    do
+    {
+        // Ignore "." and ".." and only include regular files (not directories)
+        if (!(findFileData.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY))
+        {
+            std::string filename(findFileData.cFileName);
+            filenames.push_back(filename);
+        }
+    } while (FindNextFileA(hFind, &findFileData) != 0);
+
+    FindClose(hFind);
+
+    return filenames;
+}
+
+bool exists(const std::string &p)
+{
+    return GetFileAttributesA(p.c_str()) != INVALID_FILE_ATTRIBUTES;
+}
+
+bool create_directory(const std::string &p)
+{
+    return CreateDirectoryA(p.c_str(), NULL) != 0;
+}
+
+bool create_directories(const std::string &path)
+{
+    if (path.empty())
+        return false;
+
+    char temp[MAX_PATH];
+    strncpy(temp, path.c_str(), MAX_PATH);
+    temp[MAX_PATH - 1] = '\0'; // ensure null termination
+
+    // Normalize slashes
+    for (char *p = temp; *p; ++p)
+    {
+        if (*p == UNIX_PATH_SEPARATOR)
+            *p = WINDOWS_PATH_SEPARATOR;
+    }
+
+    char *start = temp;
+
+    // Skip drive segments by looking for first backslash after colon
+    char *colon = strchr(temp, ':');
+    if (colon)
+    {
+        char *firstSlash = strchr(colon, WINDOWS_PATH_SEPARATOR);
+        if (firstSlash)
+        {
+            start = firstSlash + 1; // Skip past the first backslash after colon
+        }
+    }
+
+    // Step through the path, creating each part
+    for (char *p = start; *p; ++p)
+    {
+        if (*p == WINDOWS_PATH_SEPARATOR)
+        {
+            *p = '\0';
+            CreateDirectoryA(temp, NULL); // ignore failure if already exists
+            *p = WINDOWS_PATH_SEPARATOR;
+        }
+    }
+
+    // Create the full directory
+    return CreateDirectoryA(temp, NULL) || GetLastError() == ERROR_ALREADY_EXISTS;
+}
+
+bool is_directory(const std::string &p)
+{
+    DWORD attributes = GetFileAttributesA(p.c_str());
+    return (attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY));
+}
+
+bool is_regular_file(const std::string &p)
+{
+    DWORD attributes = GetFileAttributesA(p.c_str());
+    return (attributes != INVALID_FILE_ATTRIBUTES && !(attributes & FILE_ATTRIBUTE_DIRECTORY));
 }
 } // namespace filesystem

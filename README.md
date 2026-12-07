@@ -1,112 +1,17 @@
-# CoD Xe
+# CoD Xe Experimental
 
-**CoD Xe** is an open-source modding environment for the **Xbox 360** versions of older Call of Duty games.
+This fork develops offline bots and persistent progression for Xbox 360 multiplayer. The first target is **Call of Duty: World at War multiplayer TU7** on a physical Xbox 360. Broader game support is a project goal.
 
-It supports both physical Xbox 360 consoles and emulation via Xenia Canary.
+## World at War
 
-WHY? This started as a fun side project to run a CodJumper mod on older Call of Duty games, then grew into a more generic modding environment for the games.
+- Play System Link with configurable bots, loadouts, difficulty, and objective behavior.
+- Edit classes and keep offline multiplayer rank and XP on the console.
+- Build the install from your own matching TU7 files. The repository contains source, menu and callback deltas, and a local package builder.
 
-The name comes from Call of Duty and **Xe**non.
+[Build, install, and restore World at War](waw-offline/README.md) · [Test status and troubleshooting](waw-offline/README.md#test-status)
 
-## Requirements
+World at War multiplayer uses a separate botloader and title patch. The legacy CoD Xe project is in the root for the other titles it supports. Its World at War multiplayer module is disabled in this checkout. The WaW package can be built and run independently of CoD Xe.
 
-To run CoD Xe, you will need one of the following:
+## License and credits
 
-- Xbox 360 capable of running unsigned code (JTAG/RGH/DEVKIT/Bad Update)
-- [Xenia Canary - Xbox 360 Emulator](https://github.com/xenia-canary/xenia-canary)
-
-> [!IMPORTANT]
-> This guide requires **Xenia Canary**. Plugin support is not available in Xenia master builds.
-
-## Supported Games
-
-| Game                                 | Title Update | Singleplayer | Multiplayer | Supported Region                                |
-| ------------------------------------ | ------------ | ------------ | ----------- | ----------------------------------------------- |
-| Call of Duty 2 (IW2)                 | TU3          | Yes          | Yes         | `Call of Duty 2 (USA, Europe)`                  |
-| Call of Duty 3 (NGL)                 | TU3          | No           | Yes         | `Call of Duty 3 (USA, Europe)`                  |
-| Call of Duty 4: Modern Warfare (IW3) | TU4          | Yes          | Yes         | `Call of Duty 4 - Modern Warfare (USA, Europe)` |
-| 007: Quantum of Solace               | TU2          | Yes          | Yes         | `007 - Quantum of Solace (USA, Europe) (En,Fr)` |
-| Call of Duty: World at War (T4)      | TU7          | Yes          | Yes         | `Call of Duty - World at War (USA, Europe)`     |
-| Call of Duty: Modern Warfare 2 (IW4) | TU9          | Yes          | Yes         | `Call of Duty - Modern Warfare 2 (USA, Europe)` |
-| Call of Duty: Modern Warfare 2 (IW4) | TU6          | No           | Yes         | `Call of Duty - Modern Warfare 2 (USA, Europe)` |
-| Call of Duty: Black Ops (T5)         | TU11         | Yes          | Yes         | `Call of Duty - Black Ops (USA, Europe)`        |
-| Call of Duty: Modern Warfare 3 (IW5) | TU24         | No           | Yes         | `Call of Duty - Modern Warfare 3 (USA Europe)`  |
-
-See [Installing title updates](docs/title-updates.md) for title update installation instructions.
-
-Feature support varies by game and mode. See the game-specific docs below for more.
-
-## Documentation
-
-- [Installing title updates](docs/title-updates.md)
-- [Feature overview](docs/features.md)
-- [Call of Duty 2 (IW2)](docs/iw2.md)
-- [Call of Duty 4: Modern Warfare (IW3)](docs/iw3.md)
-- [Call of Duty: World at War (T4)](docs/t4.md)
-- [Call of Duty: Modern Warfare 2 (IW4)](docs/iw4.md)
-- [007: Quantum of Solace](docs/qos.md)
-
-## Included Mods
-
-Several supported games ship with a ready-to-use `codjumper` mod in this repo:
-
-- [`resources/iw3/_codxe/mods/codjumper`](resources/iw3/_codxe/mods/codjumper)
-- [`resources/iw4/_codxe/mods/codjumper`](resources/iw4/_codxe/mods/codjumper)
-- [`resources/iw5/_codxe/mods/codjumper`](resources/iw5/_codxe/mods/codjumper)
-- [`resources/t4/_codxe/mods/codjumper`](resources/t4/_codxe/mods/codjumper)
-
-## GSC Examples
-
-The repository's [examples directory](examples) has small GSC loader demos for
-IW2, IW3, IW4, Quantum of Solace, T4 and T5. To try one, copy the matching
-`examples/<game>/example` folder into `mods/` and follow the [mod setup](docs/features.md#setup).
-
-## Xenia Canary Setup
-
-Enable plugins and game-relative writes in `xenia.config.toml`:
-
-```toml
-allow_plugins = true
-allow_game_relative_writes = true
-```
-
-Game-specific Xenia plugin configs and patches live under [`resources/xenia`](resources/xenia).
-
-## Building
-
-### Requirements
-
-- Visual Studio 2010 Ultimate Edition
-- Xbox 360 SDK
-
-### Build
-
-Initialize submodules:
-
-```powershell
-git submodule update --init --recursive
-```
-
-Open `codxe.sln` and build `Release|Xbox 360` or `Debug|Xbox 360`.
-
-Or run:
-
-```powershell
-make build
-```
-
-Builds require full Git history (`git fetch --unshallow` for a shallow clone).
-The revision is the number of commits reachable from the built commit: `r333`
-is embedded in the XEX's native execution-info version as `0.0.333.0`
-(`major.minor.build.qfe`). The generated configuration is `build/<Configuration>/obj/xex.xml`.
-The in-game version and ZIP name keep the existing hash/dirty suffix for local builds.
-
-## Credits
-
-In some way or another, this project would not have been possible without the following people and projects:
-
-- [callofduty4x](https://github.com/callofduty4x)
-- [IW4x](https://github.com/iw4x)
-- [kej](https://github.com/kejjjjj)
-- [ClementDreptin](https://github.com/ClementDreptin/ModdingResources)
-- [cOz and xkelib contributors](https://github.com/cOzInABox/xkelib)
+CoD Xe was created by Michael Oliver. See the [MIT license](LICENSE). Xbox 360 and Call of Duty belong to their respective owners. The build uses a locally provisioned Xbox 360 SDK and game files from your own copy.

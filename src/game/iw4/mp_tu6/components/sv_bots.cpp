@@ -1,4 +1,6 @@
 #include "pch.h"
+#include "events.h"
+#include "g_scr_main.h"
 #include "sv_bots.h"
 
 namespace iw4
@@ -32,17 +34,12 @@ static void CleanBotArray()
     s_pendingBotName[0] = '\0';
 }
 
-void SVBots::OnVMShutdown()
-{
-    CleanBotArray();
-}
-
 static char ClampMove(int value)
 {
-    if (value < -SCHAR_MAX)
-        return -SCHAR_MAX;
-    if (value > SCHAR_MAX)
-        return SCHAR_MAX;
+    if (value < -127)
+        return -127;
+    if (value > 127)
+        return 127;
     return static_cast<char>(value);
 }
 
@@ -50,8 +47,8 @@ static unsigned char ClampByte(int value)
 {
     if (value < 0)
         return 0;
-    if (value > UCHAR_MAX)
-        return UCHAR_MAX;
+    if (value > 255)
+        return 255;
     return static_cast<unsigned char>(value);
 }
 
@@ -161,7 +158,7 @@ static void SV_CalcPings_Hook()
     }
 }
 
-void GScr_AddTestClient()
+static void GScr_AddTestClient()
 {
     if (Scr_GetNumParam() > 1)
         Scr_Error("Usage: addtestclient(<name>);");
@@ -234,7 +231,7 @@ static const BotAction_t BotActions[] = {
     {"prone", CMD_BUTTON_PRONE},
 };
 
-void PlayerCmd_BotAction(scr_entref_t entref)
+static void PlayerCmd_BotAction(scr_entref_t entref)
 {
     GetPlayerEntity(entref);
 
@@ -270,7 +267,7 @@ void PlayerCmd_BotAction(scr_entref_t entref)
     Scr_ParamError(0, va("Unknown bot action. Must be one of:%s.", buffer));
 }
 
-void PlayerCmd_BotStop(scr_entref_t entref)
+static void PlayerCmd_BotStop(scr_entref_t entref)
 {
     GetPlayerEntity(entref);
 
@@ -293,7 +290,7 @@ void PlayerCmd_BotStop(scr_entref_t entref)
         static_cast<unsigned short>(client->ps.weapCommon.primaryWeaponForAltMode);
 }
 
-void PlayerCmd_BotMovement(scr_entref_t entref)
+static void PlayerCmd_BotMovement(scr_entref_t entref)
 {
     GetPlayerEntity(entref);
 
@@ -309,7 +306,7 @@ void PlayerCmd_BotMovement(scr_entref_t entref)
     g_botai[entref.entnum].has_move = true;
 }
 
-void PlayerCmd_BotMeleeParams(scr_entref_t entref)
+static void PlayerCmd_BotMeleeParams(scr_entref_t entref)
 {
     GetPlayerEntity(entref);
 
@@ -324,7 +321,7 @@ void PlayerCmd_BotMeleeParams(scr_entref_t entref)
     g_botai[entref.entnum].active = true;
 }
 
-void PlayerCmd_BotRemoteAngles(scr_entref_t entref)
+static void PlayerCmd_BotRemoteAngles(scr_entref_t entref)
 {
     GetPlayerEntity(entref);
 
@@ -340,7 +337,7 @@ void PlayerCmd_BotRemoteAngles(scr_entref_t entref)
     g_botai[entref.entnum].has_remote_angles = true;
 }
 
-void PlayerCmd_BotAngles(scr_entref_t entref)
+static void PlayerCmd_BotAngles(scr_entref_t entref)
 {
     GetPlayerEntity(entref);
 
@@ -360,6 +357,8 @@ void PlayerCmd_BotAngles(scr_entref_t entref)
 
 SVBots::SVBots()
 {
+    Events::OnVMShutdown(CleanBotArray);
+
     G_SelectWeaponIndex_Detour = Detour(G_SelectWeaponIndex, G_SelectWeaponIndex_Hook);
     G_SelectWeaponIndex_Detour.Install();
 
@@ -370,7 +369,26 @@ SVBots::SVBots()
     SV_CalcPings_Detour.Install();
 
     // remove bot check inside of Player_ActivateHoldCmd
-    ppc::Nop(0x82263658);
+    *(volatile uint32_t *)0x82263658 = 0x60000000;
+
+    Scr_AddFunction("addtestclient", GScr_AddTestClient, BUILTIN_ANY);
+
+    Scr_AddMethod("botaction", PlayerCmd_BotAction, BUILTIN_ANY);
+    Scr_AddMethod("botstop", PlayerCmd_BotStop, BUILTIN_ANY);
+    Scr_AddMethod("botmovement", PlayerCmd_BotMovement, BUILTIN_ANY);
+    Scr_AddMethod("botmeleeparams", PlayerCmd_BotMeleeParams, BUILTIN_ANY);
+    Scr_AddMethod("botremoteangles", PlayerCmd_BotRemoteAngles, BUILTIN_ANY);
+    Scr_AddMethod("botangles", PlayerCmd_BotAngles, BUILTIN_ANY);
 }
+
+SVBots::~SVBots()
+{
+    G_SelectWeaponIndex_Detour.Remove();
+    SV_BotUserMove_Detour.Remove();
+    SV_CalcPings_Detour.Remove();
+
+    CleanBotArray();
+}
+
 } // namespace mp_tu6
 } // namespace iw4

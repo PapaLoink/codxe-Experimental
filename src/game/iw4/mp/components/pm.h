@@ -11,8 +11,12 @@ class pm : public Module
 {
   public:
     pm();
+    ~pm();
 
-    static void OnDvarInit();
+    const char *get_name() override
+    {
+        return "pm";
+    }
 };
 } // namespace mp
 } // namespace iw4

@@ -1,7 +1,5 @@
 #pragma once
 
-#include <climits>
-
 #include "structs.h"
 
 namespace iw4
@@ -9,7 +7,7 @@ namespace iw4
 namespace mp_tu6
 {
 #define IW4_MAX_CLIENTS 18
-#define IW4_ANGLE2SHORT(x) ((int)((x) * 65536 / 360) & USHRT_MAX)
+#define IW4_ANGLE2SHORT(x) ((int)((x) * 65536 / 360) & 65535)
 
 enum
 {
@@ -19,50 +17,6 @@ enum
 };
 
 // Functions
-
-typedef int (*UI_FeederCount_t)(int localClientNum, float feeder);
-static UI_FeederCount_t UI_FeederCount = reinterpret_cast<UI_FeederCount_t>(0x822E2A28);
-typedef const char *(*UI_FeederItemText_t)(int, itemDef_s *, float, int, int, float *, float *, float *, float *,
-                                           Material **);
-static UI_FeederItemText_t UI_FeederItemText = reinterpret_cast<UI_FeederItemText_t>(0x822E2DB0);
-typedef void (*UI_FeederSelection_t)(int localClientNum, float feeder, int index);
-static UI_FeederSelection_t UI_FeederSelection = reinterpret_cast<UI_FeederSelection_t>(0x822E0D90);
-typedef void (*UI_RunMenuScript_t)(int localClientNum, const char **args, const char *actualScript);
-static UI_RunMenuScript_t UI_RunMenuScript = reinterpret_cast<UI_RunMenuScript_t>(0x822E2090);
-static auto String_Parse = reinterpret_cast<int (*)(const char **, char *, int)>(0x822E7068);
-static auto UI_GetClientDC = reinterpret_cast<UiContext *(*)(int)>(0x822D96B8);
-static auto Menu_SetFeederSelection =
-    reinterpret_cast<void (*)(UiContext *, menuDef_t *, int, int, const char *)>(0x822EE628);
-static auto UI_LoadMenuLists = reinterpret_cast<void (*)(int)>(0x822DE1B0);
-static auto Menus_OpenByName = reinterpret_cast<int (*)(UiContext *, const char *)>(0x822F0020);
-static auto Party_SetDisplayMapName = reinterpret_cast<void (*)(const char *)>(0x8219D008);
-typedef const char *(*UI_GetCurrentMapCustom_t)(const char *);
-static UI_GetCurrentMapCustom_t UI_GetCurrentMapCustom = reinterpret_cast<UI_GetCurrentMapCustom_t>(0x822DB0B0);
-typedef const char *(*UI_GetCurrentMapImage_t)();
-static UI_GetCurrentMapImage_t UI_GetCurrentMapImage = reinterpret_cast<UI_GetCurrentMapImage_t>(0x822DB038);
-typedef const char *(*UI_GetCurrentMapName_t)();
-static UI_GetCurrentMapName_t UI_GetCurrentMapName = reinterpret_cast<UI_GetCurrentMapName_t>(0x822E0090);
-typedef const char *(*UI_GetMapDisplayName_t)(const char *);
-static UI_GetMapDisplayName_t UI_GetMapDisplayName = reinterpret_cast<UI_GetMapDisplayName_t>(0x822DFFE8);
-static auto SEH_StringEd_GetString = reinterpret_cast<const char *(*)(const char *)>(0x822CBF88);
-static auto Dvar_FindMalleableVar = reinterpret_cast<dvar_t *(*)(const char *)>(0x8230DA10);
-static auto Dvar_SetStringByName = reinterpret_cast<void (*)(const char *, const char *)>(0x8230FD50);
-typedef bool (*Cmd_ExecFromDisk_t)(int, int, const char *);
-static Cmd_ExecFromDisk_t Cmd_ExecFromDisk = reinterpret_cast<Cmd_ExecFromDisk_t>(0x82277DE0);
-static auto Cbuf_ExecuteBuffer = reinterpret_cast<void (*)(int, int, const char *)>(0x82277B40);
-static auto R_SyncRenderThread = reinterpret_cast<void (*)()>(0x823C6298);
-static auto D3D_BlockUntilIdle = reinterpret_cast<void (*)(D3DDevice *)>(0x820E3368);
-static auto D3D_InvalidateCaches = reinterpret_cast<void (*)(D3DDevice *, void *, unsigned int)>(0x820E5328);
-static auto XGSetTextureHeader_Native = reinterpret_cast<decltype(&::XGSetTextureHeader)>(0x82429ED0);
-static auto XGOffsetResourceAddress_Native = reinterpret_cast<decltype(&::XGOffsetResourceAddress)>(0x8242A0E0);
-static D3DDevice **gfxDevice = reinterpret_cast<D3DDevice **>(0x83B3A420);
-
-inline const char *GetDvarString(const char *name)
-{
-    const dvar_t *dvar = Dvar_FindMalleableVar(name);
-    return dvar && dvar->current.string ? dvar->current.string : "";
-}
-
 static auto Hunk_AllocateTempMemoryHighInternal = reinterpret_cast<void *(*)(int size)>(0x822FDF08);
 
 static auto Cbuf_AddText = reinterpret_cast<void (*)(int localClientNum, const char *text)>(0x82275C60);
@@ -95,9 +49,6 @@ static Cmd_ExecuteSingleCommand_t Cmd_ExecuteSingleCommand = reinterpret_cast<Cm
 static auto Cmd_Init = reinterpret_cast<void (*)()>(0x82278048);
 
 static auto Com_InitDvars = reinterpret_cast<void (*)()>(0x822804F8);
-
-typedef int (*Com_sprintf_t)(char *dest, unsigned int size, const char *fmt, ...);
-static Com_sprintf_t Com_sprintf = reinterpret_cast<Com_sprintf_t>(0x82315F20);
 
 typedef void (*Com_Printf_t)(int channel, const char *fmt, ...);
 static Com_Printf_t Com_Printf = reinterpret_cast<Com_Printf_t>(0x8227F448);
@@ -154,19 +105,6 @@ static Console_Key_t Console_Key = reinterpret_cast<Console_Key_t>(0x821821D0);
 static auto DB_LinkXAssetEntry1 =
     reinterpret_cast<XAssetEntryPoolEntry *(*)(XAssetType type, XAssetHeader *header)>(0x821DE528);
 
-typedef int (*DB_GetXAssetSizeHandlerFunc)();
-static DB_GetXAssetSizeHandlerFunc *DB_GetXAssetSizeHandler =
-    reinterpret_cast<DB_GetXAssetSizeHandlerFunc *>(0x82442490);
-
-typedef const char *(*DB_GetXAssetName_t)(const XAsset *asset);
-static DB_GetXAssetName_t DB_GetXAssetName = reinterpret_cast<DB_GetXAssetName_t>(0x821AEFD8);
-
-typedef void (*DB_SetXAssetName_t)(XAsset *asset, const char *name);
-static DB_SetXAssetName_t DB_SetXAssetName = reinterpret_cast<DB_SetXAssetName_t>(0x821AEFF8);
-
-typedef void (*DB_LoadXFile_t)(XZoneMemory *zoneMem, DBFile *file);
-static DB_LoadXFile_t DB_LoadXFile = reinterpret_cast<DB_LoadXFile_t>(0x821AFCB8);
-
 typedef XAssetHeader (*DB_FindXAssetHeader_t)(XAssetType type, const char *name);
 static DB_FindXAssetHeader_t DB_FindXAssetHeader = reinterpret_cast<DB_FindXAssetHeader_t>(0x821E25B0);
 
@@ -183,8 +121,6 @@ typedef dvar_t *(*Dvar_RegisterString_t)(const char *dvarName, const char *value
 static Dvar_RegisterString_t Dvar_RegisterString = reinterpret_cast<Dvar_RegisterString_t>(0x8230F010);
 
 static auto Dvar_SetString = reinterpret_cast<void (*)(const dvar_t *dvar, const char *value)>(0x8230F7D8);
-static auto Dvar_GetBool = reinterpret_cast<bool (*)(const char *dvarName)>(0x8230DBD8);
-static auto Dvar_SetIntByName = reinterpret_cast<void (*)(const char *dvarName, int value)>(0x8230F9A0);
 
 typedef void (*Field_AdjustScroll_t)(const ScreenPlacement *scrPlace, field_t *edit);
 static Field_AdjustScroll_t Field_AdjustScroll = reinterpret_cast<Field_AdjustScroll_t>(0x8217FA98);
@@ -211,18 +147,6 @@ typedef Material *(*Material_RegisterHandle_t)(const char *name);
 static Material_RegisterHandle_t Material_RegisterHandle = reinterpret_cast<Material_RegisterHandle_t>(0x823C2FF8);
 
 static auto R_CheckDvarModified = reinterpret_cast<int (*)(const dvar_t *dvar)>(0x823DDD78);
-
-static auto R_GetCommandBuffer = reinterpret_cast<GfxCmdHeader *(*)(GfxRenderCommand renderCmd, int bytes)>(0x823C68D0);
-static auto R_AddCmdDrawLines = reinterpret_cast<void (*)(
-    short lineCount, unsigned char width, unsigned char dimensions, const GfxPointVertex *verts)>(0x823C90D0);
-static auto R_AddCmdDrawTextInSpace =
-    reinterpret_cast<void (*)(const char *text, Font_s *font, const float *org, const float *xPixelStep,
-                              const float *yPixelStep, const float *color)>(0x823C7C98);
-static auto R_ConvertColorToBytes =
-    reinterpret_cast<void (*)(const float *colorFloat, unsigned char *colorBytes)>(0x823C56A8);
-static auto RB_DrawLines3D =
-    reinterpret_cast<void (*)(int count, unsigned int width, const GfxPointVertex *verts, bool depthTest)>(0x823E4070);
-static auto RB_DrawLinesCmd = reinterpret_cast<void (*)(GfxRenderCommandExecState *execState)>(0x823E4528);
 
 typedef void (*R_AddCmdDrawStretchPic_t)(float x, float y, float w, float h, float s0, float t0, float s1, float t1,
                                          const float *color, Material *material);
@@ -285,9 +209,6 @@ static G_SelectWeaponIndex_t G_SelectWeaponIndex = reinterpret_cast<G_SelectWeap
 
 typedef void (*SV_ClientThink_t)(client_t *cl, usercmd_s *cmd);
 static SV_ClientThink_t SV_ClientThink = reinterpret_cast<SV_ClientThink_t>(0x822BC778);
-
-static auto SV_SpawnServer =
-    reinterpret_cast<int (*)(const char *server, int mapIsPreloaded, int savegame, bool cheats)>(0x822C0AC0);
 
 typedef void (*SV_BotUserMove_t)(client_t *cl);
 static SV_BotUserMove_t SV_BotUserMove = reinterpret_cast<SV_BotUserMove_t>(0x822C3208);
@@ -356,17 +277,7 @@ static auto UI_DrawText =
 static auto va = reinterpret_cast<char *(*)(const char *format, ...)>(0x823160A8);
 
 // Data
-static auto DB_XAssetPool = reinterpret_cast<void **>(0x82442828);
-static auto g_assetNames = reinterpret_cast<const char **>(0x82442298);
-static auto g_poolSize = reinterpret_cast<int *>(0x82442588);
-static auto g_load = reinterpret_cast<const DB_LoadData *>(0x82678600);
-static auto g_zoneIndex = reinterpret_cast<const unsigned int *>(0x827ADAE4);
-static auto g_zones = reinterpret_cast<const XZone *>(0x829D8048);
-static auto g_assetEntryPool = reinterpret_cast<const XAssetEntryPoolEntry *>(0x82839700);
-static auto gameWorldMp = reinterpret_cast<GameWorldMp *>(0x82DFD010);
-
 static auto cgArray = reinterpret_cast<cg_s **>(0x824C5B64);
-static auto clsDebug = reinterpret_cast<const clientDebug_t *>(0x82509890); // cls.debug
 static auto clients = reinterpret_cast<clientActive_t **>(0x825A8B6C);
 static auto clientUIActives = reinterpret_cast<clientUIActive_t *>(0x825A5918);
 static auto con = reinterpret_cast<Console *>(0x824DF4A8);

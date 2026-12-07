@@ -10,8 +10,12 @@ class stats : public Module
 {
   public:
     stats();
+    ~stats();
 
-    static void OnCmdInit();
+    const char *get_name() override
+    {
+        return "stats";
+    }
 };
 } // namespace mp_tu6
 } // namespace iw4

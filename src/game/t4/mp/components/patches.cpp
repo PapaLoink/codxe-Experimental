@@ -1,56 +1,53 @@
 #include "pch.h"
 #include "patches.h"
+#include "events.h"
 
 namespace t4
 {
 namespace mp
 {
-namespace
-{
-Detour SV_AllocateClientMemory_Detour;
-Detour SV_SpawnServer_Detour;
-
-void SV_AllocateClientMemory_Hook()
-{
-    // Splitscreen normally allocates only four server slots, independently of sv_maxclients.
-    const unsigned int size = sizeof(client_t) * T4_MAX_CLIENTS;
-    *svs_clients = reinterpret_cast<client_t *>(PMem_Alloc(size, __alignof(client_t), PAGE_READWRITE, PHYS_ALLOC_HIGH));
-    memset(*svs_clients, 0, size);
-}
-
-int SV_SpawnServer_Hook(const char *server)
-{
-    // Apply this after default_splitscreen.cfg and before SV_Startup sizes the snapshot ring.
-    if (Dvar_GetBool("splitscreen"))
-        Dvar_SetIntByName("sv_maxclients", T4_MAX_CLIENTS);
-
-    return SV_SpawnServer_Detour.GetOriginal<decltype(SV_SpawnServer)>()(server);
-}
-} // namespace
 
 void DisableFastfileRsaChecks()
 {
     // DBX_AuthLoad_ValidateHash
-    ppc::Nop(0x821D7E9C);
-    ppc::Nop(0x821D7F94);
-    ppc::Nop(0x821D7FE4);
+    *(volatile uint32_t *)0x821D7E9C = 0x60000000;
+    *(volatile uint32_t *)0x821D7F94 = 0x60000000;
+    *(volatile uint32_t *)0x821D7FE4 = 0x60000000;
 
     // DBX_AuthLoad_ValidateSignature
-    ppc::Nop(0x821D7EB4);
+    *(volatile uint32_t *)0x821D7EB4 = 0x60000000;
 }
 
 void EnableExplosiveKnockback()
 {
     // sub_8220D2D0
     // Patches NO_KNOCKBACK flag check, allowing knockback regardless of flags.
-    ppc::Nop(0x8220D2E8); // NOP replaces bnelr
+    *(volatile uint32_t *)0x8220D2E8 = 0x60000000; // NOP replaces bnelr
 }
 
 void EnableRocketJumping()
 {
     // Weapon_RocketLauncher_Fire
-    ppc::Nop(0x8225F98C);
-    ppc::Nop(0x8225F990);
+    *(volatile uint32_t *)0x8225F98C = 0x60000000;
+    *(volatile uint32_t *)0x8225F990 = 0x60000000;
+}
+
+// Offline profile persistence: WaW only loads/saves stats (statset, uploadstats, updategamerprofile) for an Xbox Live
+// sign-in. Make the sign-in test accept any signed-in profile so the game uses the local profile like a Live one.
+// Each patch only applies if the original instruction is found (guards against another title update).
+static void PatchIf(uint32_t addr, uint32_t expected, uint32_t value)
+{
+    volatile uint32_t *p = (volatile uint32_t *)addr;
+    if (*p == expected)
+        *p = value;
+}
+
+void EnableOfflineProfileStats()
+{
+    // per-client "stats downloaded" flag checks (set stat / get stat): always take the stats-available branch.
+    // The sign-in (Live) check is NOT patched: offline stats are stored by profile_stats.cpp instead.
+    PatchIf(0x822EB9FC, 0x409A0070, 0x48000070);
+    PatchIf(0x822EBC88, 0x409A0034, 0x48000034);
 }
 
 Patches::Patches()
@@ -58,12 +55,7 @@ Patches::Patches()
     DisableFastfileRsaChecks();
     EnableExplosiveKnockback();
     EnableRocketJumping();
-
-    SV_AllocateClientMemory_Detour = Detour(SV_AllocateClientMemory, SV_AllocateClientMemory_Hook);
-    SV_AllocateClientMemory_Detour.Install();
-
-    SV_SpawnServer_Detour = Detour(SV_SpawnServer, SV_SpawnServer_Hook);
-    SV_SpawnServer_Detour.Install();
+    EnableOfflineProfileStats();
 
     // default loc_warnings off to prevent console spam
     *(volatile uint8_t *)0x82292ABF = 0x0;

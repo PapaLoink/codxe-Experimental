@@ -8,101 +8,6 @@ namespace iw4
 namespace mp_tu6
 {
 
-struct internal_state;
-
-struct Sys_File
-{
-    void *handle;
-    int startOffset;
-};
-
-struct DBFile
-{
-    Sys_File handle;
-    char name[64];
-};
-
-struct XBlock
-{
-    unsigned __int8 *data;
-    unsigned int size;
-};
-
-struct XZoneMemory
-{
-    XBlock blocks[6];
-};
-
-enum DBZoneFlags : __int32
-{
-    DB_ZONE_NONE = 0x0,
-    DB_ZONE_COMMON = 0x1,
-    DB_ZONE_UI = 0x2,
-    DB_ZONE_GAME = 0x4,
-    DB_ZONE_LOAD = 0x8,
-    DB_ZONE_DEV = 0x10,
-    // CodXe extension; stock Xenon has no mod zone flag.
-    DB_ZONE_MOD = 0x40,
-};
-
-struct XZoneInfo
-{
-    const char *name;
-    int allocFlags;
-    int freeFlags;
-};
-static_assert(sizeof(XZoneInfo) == 0xC, "");
-
-struct XZone
-{
-    DBFile file;
-    int flags;
-    int allocType;
-    XZoneMemory mem;
-};
-
-struct _OVERLAPPED
-{
-    unsigned int Internal;
-    unsigned int InternalHigh;
-    unsigned int Offset;
-    unsigned int OffsetHigh;
-    void *hEvent;
-};
-
-struct z_stream_s
-{
-    unsigned __int8 *next_in;
-    unsigned int avail_in;
-    unsigned int total_in;
-    unsigned __int8 *next_out;
-    unsigned int avail_out;
-    unsigned int total_out;
-    char *msg;
-    internal_state *state;
-    unsigned __int8 *(__fastcall *zalloc)(unsigned __int8 *, unsigned int, unsigned int);
-    void(__fastcall *zfree)(unsigned __int8 *, unsigned __int8 *);
-    unsigned __int8 *opaque;
-    int data_type;
-};
-
-struct DB_LoadData
-{
-    DBFile *file;
-    int outstandingRead;
-    unsigned __int8 *fileBuffer;
-    unsigned int readSize;
-    unsigned int completedReadSize;
-    unsigned int offset;
-    unsigned __int8 *start_in;
-    _OVERLAPPED overlapped;
-    unsigned int readError;
-    z_stream_s stream;
-    unsigned int lookaheadReadSize;
-    unsigned int lookaheadOffset;
-    unsigned int lookaheadClearAvailIn;
-};
-
 union DvarValue
 {
     bool enabled;
@@ -1556,6 +1461,61 @@ static_assert(sizeof(clientUIActive_t) == 0xC90, "");                    // 3216
 static_assert(offsetof(clientUIActive_t, keyCatchers) == 0xB40, "");     // 2880 bytes
 static_assert(offsetof(clientUIActive_t, connectionState) == 0xB48, ""); // 2888 bytes
 
+enum keyNum_t : __int32
+{
+    K_NONE = 0x0,
+    K_TAB = 0x9,
+    K_ENTER = 0xD,
+    K_ESCAPE = 0x1B,
+    K_SPACE = 0x20,
+    K_BACKSPACE = 0x7F,
+    K_CAPSLOCK = 0x97,
+    K_PAUSE = 0x99,
+    K_UPARROW = 0x9A,
+    K_DOWNARROW = 0x9B,
+    K_LEFTARROW = 0x9C,
+    K_RIGHTARROW = 0x9D,
+    K_ALT = 0x9E,
+    K_CTRL = 0x9F,
+    K_SHIFT = 0xA0,
+    K_INS = 0xA1,
+    K_DEL = 0xA2,
+    K_PGDN = 0xA3,
+    K_PGUP = 0xA4,
+    K_HOME = 0xA5,
+    K_END = 0xA6,
+    K_F1 = 0xA7,
+    K_F2 = 0xA8,
+    K_F3 = 0xA9,
+    K_F4 = 0xAA,
+    K_F5 = 0xAB,
+    K_F6 = 0xAC,
+    K_F7 = 0xAD,
+    K_F8 = 0xAE,
+    K_F9 = 0xAF,
+    K_F10 = 0xB0,
+    K_F11 = 0xB1,
+    K_F12 = 0xB2,
+    K_KP_HOME = 0xB6,
+    K_KP_UPARROW = 0xB7,
+    K_KP_PGUP = 0xB8,
+    K_KP_LEFTARROW = 0xB9,
+    K_KP_5 = 0xBA,
+    K_KP_RIGHTARROW = 0xBB,
+    K_KP_END = 0xBC,
+    K_KP_DOWNARROW = 0xBD,
+    K_KP_PGDN = 0xBE,
+    K_KP_ENTER = 0xBF,
+    K_KP_INS = 0xC0,
+    K_KP_DEL = 0xC1,
+    K_KP_SLASH = 0xC2,
+    K_KP_MINUS = 0xC3,
+    K_KP_PLUS = 0xC4,
+    K_KP_NUMLOCK = 0xC5,
+    K_KP_STAR = 0xC6,
+    K_KP_EQUALS = 0xC7,
+};
+
 struct field_t
 {
     int cursor;
@@ -1691,143 +1651,17 @@ static_assert(offsetof(Console, visibleLineCount) == 0x10248, "");
 static_assert(offsetof(Console, messageBuffer) == 0x10260, "");
 static_assert(offsetof(Console, color) == 0x223C0, "");
 
-struct trDebugLine_t
-{
-    float start[3];
-    float end[3];
-    float color[4];
-    int depthTest;
-};
-static_assert(sizeof(trDebugLine_t) == 44, "");
-
-struct trDebugString_t
-{
-    float xyz[3];
-    float color[4];
-    float scale;
-    char text[96];
-};
-static_assert(sizeof(trDebugString_t) == 128, "");
-
-struct clientDebugLineInfo_t
-{
-    int max;
-    int num;
-    trDebugLine_t *lines;
-    int *durations;
-};
-static_assert(sizeof(clientDebugLineInfo_t) == 16, "");
-
-struct clientDebugStringInfo_t
-{
-    int max;
-    int num;
-    trDebugString_t *strings;
-    int *durations;
-};
-static_assert(sizeof(clientDebugStringInfo_t) == 16, "");
-
-struct clientDebug_t
-{
-    int prevFromServer;
-    int fromServer;
-    clientDebugStringInfo_t clStrings;
-    clientDebugStringInfo_t svStringsBuffer;
-    clientDebugStringInfo_t svStrings;
-    clientDebugLineInfo_t clLines;
-    clientDebugLineInfo_t svLinesBuffer;
-    clientDebugLineInfo_t svLines;
-};
-static_assert(sizeof(clientDebug_t) == 0x68, "");
-static_assert(offsetof(clientDebug_t, svStringsBuffer) == 0x18, "");
-static_assert(offsetof(clientDebug_t, svLinesBuffer) == 0x48, "");
-
-enum GfxRenderCommand : __int32
-{
-    RC_PROJECTION_SET = 0x17,
-};
-
-enum GfxProjectionTypes : __int32
-{
-    GFX_PROJECTION_2D = 0x0,
-    GFX_PROJECTION_3D = 0x1,
-};
-
-struct GfxCmdHeader
-{
-    unsigned short id;
-    unsigned short byteCount;
-};
-static_assert(sizeof(GfxCmdHeader) == 4, "");
-
-struct GfxCmdProjectionSet
-{
-    GfxCmdHeader header;
-    GfxProjectionTypes projection;
-};
-static_assert(sizeof(GfxCmdProjectionSet) == 8, "");
-
-struct GfxPointVertex
-{
-    float xyz[3];
-    unsigned char color[4];
-};
-static_assert(sizeof(GfxPointVertex) == 16, "");
-
-struct GfxCmdDrawLines
-{
-    GfxCmdHeader header;
-    short lineCount;
-    unsigned char width;
-    unsigned char dimensions;
-    GfxPointVertex verts[2];
-};
-static_assert(sizeof(GfxCmdDrawLines) == 40, "");
-static_assert(offsetof(GfxCmdDrawLines, verts) == 8, "");
-
-struct GfxRenderCommandExecState
-{
-    const void *cmd;
-};
-static_assert(sizeof(GfxRenderCommandExecState) == 4, "");
-
-struct RefdefView
-{
-    float tanHalfFovX;
-    float tanHalfFovY;
-    float org[3];
-    float axis[3][3];
-    float zNear;
-};
-static_assert(sizeof(RefdefView) == 60, "");
-static_assert(offsetof(RefdefView, axis) == 20, "");
-
-// Only the refdef prefix is exposed; the remaining fields stay in cg_s padding.
-struct refdef_t
-{
-    unsigned int x;
-    unsigned int y;
-    unsigned int width;
-    unsigned int height;
-    RefdefView view;
-};
-static_assert(offsetof(refdef_t, view) == 16, "");
-
 struct __declspec(align(128)) cg_s
 {
     playerState_s predictedPlayerState;
-    char padding[437288 - sizeof(playerState_s)];
-    refdef_t refdef;
-    char padding2[1039872 - 437288 - sizeof(refdef_t)];
+    char padding[1027200];
 };
 static_assert(sizeof(cg_s) == 1039872, "");
-static_assert(offsetof(cg_s, refdef) == 437288, "");
-static_assert(offsetof(cg_s, refdef) + offsetof(refdef_t, view) + offsetof(RefdefView, axis) == 437324, "");
 
 typedef void (*BuiltinFunction)();
 typedef void (*BuiltinMethod)(scr_entref_t);
 
-enum scr_builtin_type_t : __int32
+enum scr_builtin_type_t
 {
     BUILTIN_ANY = 0x0,
     BUILTIN_DEVELOPER_ONLY = 0x1,
@@ -1874,71 +1708,7 @@ struct client_fields_s
 };
 
 struct Font_s;
-struct itemDef_s;
-struct menuDef_t;
-struct UiContext;
-
-union GfxTexture
-{
-    D3DBaseTexture basemap;
-    D3DTexture map;
-    D3DVolumeTexture volmap;
-    D3DCubeTexture cubemap;
-};
-struct GfxImageStreamData
-{
-    unsigned short width, height;
-    unsigned int pixelSize;
-};
-struct GfxImage
-{
-    GfxTexture texture;
-    int format;
-    unsigned char mapType, semantic, category;
-    int cardMemory;
-    unsigned short width, height, depth;
-    unsigned char levelCount, cached;
-    unsigned char *pixels;
-    GfxImageStreamData streams[4];
-    const char *name;
-};
-static_assert(sizeof(GfxImage) == 112, "");
-static_assert(offsetof(GfxImage, format) == 52, "");
-static_assert(offsetof(GfxImage, pixels) == 72, "");
-static_assert(offsetof(GfxImage, name) == 108, "");
-
-struct __declspec(align(8)) MaterialInfo
-{
-    const char *name;
-    unsigned char gameFlags, sortKey, atlasRow, atlasCol;
-    unsigned __int64 drawSurf;
-    unsigned int surfaceTypeBits;
-};
-struct MaterialTextureDef
-{
-    unsigned int nameHash;
-    char nameStart, nameEnd;
-    unsigned char samplerState, semantic;
-    union
-    {
-        GfxImage *image;
-        void *water;
-    } u;
-};
-struct __declspec(align(8)) Material
-{
-    MaterialInfo info;
-    unsigned char stateBitsEntry[33];
-    unsigned char textureCount, constantCount, stateBitsCount, stateFlags, cameraRegion, layerCount;
-    void *techniqueSet;
-    MaterialTextureDef *textureTable;
-    void *constantTable;
-    void *stateBitsTable;
-    const char **subMaterials;
-};
-static_assert(sizeof(Material) == 88, "");
-static_assert(offsetof(Material, techniqueSet) == 64, "");
-static_assert(offsetof(Material, textureTable) == 68, "");
+struct Material;
 
 struct CachedAssets_t
 {
@@ -2237,7 +2007,6 @@ static_assert(offsetof(StringTable, values) == 0xC, "");
 
 union XAssetHeader
 {
-    GfxImage *image;
     clipMap_t *clipMap;
     GameWorldSp *gameWorldSp;
     GameWorldMp *gameWorldMp;
@@ -2258,7 +2027,6 @@ struct __declspec(align(4)) XAssetEntry
     XAsset asset;
     unsigned __int8 zoneIndex;
     volatile unsigned __int8 inuseMask;
-    bool printedMissingAsset;
     unsigned __int16 nextHash;
     unsigned __int16 nextOverride;
 };
@@ -2268,10 +2036,6 @@ union XAssetEntryPoolEntry
     XAssetEntry entry;
     XAssetEntryPoolEntry *next;
 };
-
-static_assert(sizeof(XAssetEntry) == 0x10, "");
-static_assert(offsetof(XAssetEntry, nextHash) == 0xC, "");
-static_assert(offsetof(XAssetEntry, nextOverride) == 0xE, "");
 
 } // namespace mp_tu6
 } // namespace iw4

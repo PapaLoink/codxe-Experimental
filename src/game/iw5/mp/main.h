@@ -11,8 +11,7 @@ class IW5_MP_Plugin : public Plugin
 
   public:
     IW5_MP_Plugin();
-
-    static void OnVMShutdown(bool freeScripts);
+    ~IW5_MP_Plugin();
 };
 } // namespace mp
 } // namespace iw5

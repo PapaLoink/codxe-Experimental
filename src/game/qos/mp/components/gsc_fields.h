@@ -6,10 +6,16 @@ namespace qos
 {
 namespace mp
 {
-class GSCFields : public Module
+class gsc_fields : public Module
 {
   public:
-    GSCFields();
+    gsc_fields();
+    ~gsc_fields();
+
+    const char *get_name() override
+    {
+        return "gsc_fields";
+    };
 };
 } // namespace mp
 } // namespace qos

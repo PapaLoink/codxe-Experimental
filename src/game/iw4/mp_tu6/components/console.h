@@ -6,8 +6,12 @@ class console : public Module
 {
   public:
     console();
+    ~console();
 
-    static void OnCmdInit();
+    const char *get_name() override
+    {
+        return "Console";
+    };
 
   private:
     static Detour SCR_DrawScreenField_Detour;

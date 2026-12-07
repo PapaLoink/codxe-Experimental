@@ -1,5 +1,6 @@
 #include "pch.h"
-#include "common/brush_collision_tracker.h"
+#include "events.h"
+#include "g_scr_main.h"
 #include "clipmap.h"
 
 static const int SURFACE_FLAG_PLAYERCLIP = 0x10000;
@@ -10,13 +11,17 @@ namespace mp
 {
 
 dvar_s *clipmap::noclip_brushes;
+std::vector<int> clipmap::brushContents;
 
-void RemoveBrushCollision(unsigned int index)
+void clipmap::SaveBrushContents()
 {
-    if (cm->brushes[index].contents & SURFACE_FLAG_PLAYERCLIP)
+    if (!cm->isInUse)
+        return;
+
+    brushContents.resize(cm->numBrushes, 0);
+    for (int i = 0; i < cm->numBrushes; ++i)
     {
-        brush_collision_tracker::MarkModified(index);
-        cm->brushes[index].contents &= ~SURFACE_FLAG_PLAYERCLIP;
+        brushContents[i] = cm->brushes[i].contents;
     }
 }
 
@@ -25,15 +30,17 @@ void clipmap::RestoreBrushContents()
     if (!cm->isInUse)
         return;
 
-    for (unsigned int i = 0; i < cm->numBrushes; ++i)
+    if (brushContents.size() != static_cast<size_t>(cm->numBrushes))
     {
-        if (brush_collision_tracker::WasModified(i))
-        {
-            cm->brushes[i].contents |= SURFACE_FLAG_PLAYERCLIP;
-        }
+        DbgPrint("RestoreBrushContents: size mismatch - saved: %u, current: %d\n",
+                 static_cast<unsigned int>(brushContents.size()), cm->numBrushes);
+        return;
     }
 
-    brush_collision_tracker::Clear();
+    for (int i = 0; i < cm->numBrushes; ++i)
+    {
+        cm->brushes[i].contents = brushContents[i];
+    }
 }
 
 void clipmap::RemoveAllBrushesContents()
@@ -41,9 +48,9 @@ void clipmap::RemoveAllBrushesContents()
     if (!cm->isInUse)
         return;
 
-    for (unsigned int i = 0; i < cm->numBrushes; ++i)
+    for (int i = 0; i < cm->numBrushes; ++i)
     {
-        RemoveBrushCollision(i);
+        cm->brushes[i].contents &= ~SURFACE_FLAG_PLAYERCLIP;
     }
 }
 
@@ -69,9 +76,9 @@ void clipmap::RebuildNoclipBrushesDvar()
     std::ostringstream oss;
     bool first = true;
 
-    for (unsigned int i = 0; i < cm->numBrushes; ++i)
+    for (int i = 0; i < cm->numBrushes; ++i)
     {
-        if (brush_collision_tracker::WasModified(i))
+        if ((brushContents[i] & SURFACE_FLAG_PLAYERCLIP) && !(cm->brushes[i].contents & SURFACE_FLAG_PLAYERCLIP))
         {
             if (!first)
                 oss << " ";
@@ -109,7 +116,7 @@ void clipmap::HandleclipmapChange()
                 DbgPrint("[clipmap] Error: Invalid brush index: %d\n", idx);
                 continue;
             }
-            RemoveBrushCollision(idx);
+            cm->brushes[idx].contents &= ~SURFACE_FLAG_PLAYERCLIP;
         }
     }
 }
@@ -146,27 +153,35 @@ void clipmap::PlayerCmd_DisablePlayerClipOnTouchingBrushes(scr_entref_t entref)
         }
 
         if (intersects)
-            RemoveBrushCollision(i);
+            brush->contents &= ~SURFACE_FLAG_PLAYERCLIP;
     }
 
     RebuildNoclipBrushesDvar();
 }
 
-void clipmap::OnCGInit()
-{
-    RegisterDvars();
-    brush_collision_tracker::Clear();
-}
-
-void clipmap::OnCGDrawActive()
-{
-    if (R_CheckDvarModified(noclip_brushes))
-    {
-        HandleclipmapChange();
-    }
-}
-
 clipmap::clipmap()
+{
+
+    Events::OnCG_Init(
+        []()
+        {
+            clipmap::RegisterDvars();
+            SaveBrushContents();
+        });
+
+    Events::OnCG_DrawActive(
+        []()
+        {
+            if (R_CheckDvarModified(clipmap::noclip_brushes))
+            {
+                HandleclipmapChange();
+            }
+        });
+
+    Scr_AddMethod("disableplayerclipontouchingbrushes", PlayerCmd_DisablePlayerClipOnTouchingBrushes, BUILTIN_ANY);
+}
+
+clipmap::~clipmap()
 {
 }
 } // namespace mp

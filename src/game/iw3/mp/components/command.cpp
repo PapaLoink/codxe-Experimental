@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "command.h"
+#include "events.h"
 
 namespace iw3
 {
@@ -9,6 +10,17 @@ std::vector<cmd_function_s *> command::commands;
 
 command::command()
 {
+    Events::OnCmdInit([] { register_all(); });
+}
+
+command::~command()
+{
+    for (size_t i = 0; i < commands.size(); ++i)
+    {
+        delete commands[i];
+    }
+
+    commands.clear();
 }
 
 void command::add(const char *name, void (*callback)())
@@ -18,11 +30,6 @@ void command::add(const char *name, void (*callback)())
     new_command->function = callback;
 
     commands.push_back(new_command);
-}
-
-void command::OnCmdInit()
-{
-    register_all();
 }
 
 cmd_function_s *command::allocate()

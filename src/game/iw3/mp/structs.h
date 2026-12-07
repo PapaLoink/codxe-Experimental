@@ -197,68 +197,7 @@ struct DxGlobals
     volatile int showDirtyDiscError;
 };
 
-struct Material;
 struct menuDef_t;
-
-struct ListBoxColumn
-{
-    int pos;
-    int width;
-    int maxChars;
-    int alignment;
-};
-
-struct listBoxDef_s
-{
-    int startPos[4];
-    unsigned char _pad0[0x20];
-    unsigned int columnCount;
-    ListBoxColumn columns[16];
-};
-static_assert(offsetof(listBoxDef_s, columns) == 0x34, "");
-
-struct itemDef_s
-{
-    unsigned char _pad0[0x114];
-    int fontEnum;
-    unsigned char _pad1[0xC];
-    float textScale;
-    unsigned char _pad2[0x50];
-    float special;
-    int cursorPos[4];
-    void *typeData;
-    unsigned char _pad3[0x44];
-};
-static_assert(sizeof(itemDef_s) == 0x1D4, "");
-static_assert(offsetof(itemDef_s, fontEnum) == 0x114 && offsetof(itemDef_s, textScale) == 0x124, "");
-static_assert(offsetof(itemDef_s, special) == 0x178, "");
-static_assert(offsetof(itemDef_s, cursorPos) == 0x17C, "");
-static_assert(offsetof(itemDef_s, typeData) == 0x18C, "");
-
-struct FeederEntry
-{
-    std::string name;
-    std::string displayName;
-};
-
-typedef int (*UIFeederGetItemCount_t)();
-typedef const char *(*UIFeederGetItemText_t)(int index);
-typedef void (*UIFeederSelect_t)(int index);
-
-struct UIFeederCallbacks
-{
-    UIFeederGetItemCount_t getItemCount;
-    UIFeederGetItemText_t getItemText;
-    UIFeederSelect_t select;
-};
-
-typedef void (*UIScriptHandler_t)(int localClientNum, const char **args);
-
-struct UIScriptEntry
-{
-    const char *name;
-    UIScriptHandler_t callback;
-};
 
 struct UiContext_cursor
 {
@@ -984,32 +923,6 @@ struct __declspec(align(2)) usercmd_s
 };
 
 static_assert(sizeof(usercmd_s) == 32, "");
-
-struct AimInput
-{
-    float deltaTime;
-    float pitch;
-    float pitchAxis;
-    float pitchMax;
-    float yaw;
-    float yawAxis;
-    float yawMax;
-    float forwardAxis;
-    float rightAxis;
-    int buttons;
-    int localClientNum;
-    const playerState_s *ps;
-};
-static_assert(sizeof(AimInput) == 0x30, "");
-
-struct AimOutput
-{
-    float pitch;
-    float yaw;
-    float meleeChargeYaw;
-    unsigned __int8 meleeChargeDist;
-};
-static_assert(sizeof(AimOutput) == 0x10, "");
 
 /* 9100 */
 struct clientSession_t
@@ -1753,166 +1666,6 @@ struct Font_s
 };
 static_assert(sizeof(Font_s) == 0x18, "");
 
-union GfxDrawSurf
-{
-    unsigned __int64 packed;
-};
-static_assert(sizeof(GfxDrawSurf) == 8, "");
-
-struct __declspec(align(8)) MaterialInfo
-{
-    const char *name;
-    unsigned __int8 gameFlags;
-    unsigned __int8 sortKey;
-    unsigned __int8 textureAtlasRowCount;
-    unsigned __int8 textureAtlasColumnCount;
-    GfxDrawSurf drawSurf;
-    unsigned int surfaceTypeBits;
-};
-static_assert(sizeof(MaterialInfo) == 24, "");
-
-struct GfxStateBits
-{
-    unsigned int loadBits[2];
-};
-struct MaterialTechniqueSet;
-struct MaterialTextureDef;
-struct MaterialConstantDef;
-
-struct Material
-{
-    MaterialInfo info;
-    unsigned __int8 stateBitsEntry[26];
-    unsigned __int8 textureCount;
-    unsigned __int8 constantCount;
-    unsigned __int8 stateBitsCount;
-    unsigned __int8 stateFlags;
-    unsigned __int8 cameraRegion;
-    MaterialTechniqueSet *techniqueSet;
-    MaterialTextureDef *textureTable;
-    MaterialConstantDef *constantTable;
-    GfxStateBits *stateBitsTable;
-};
-static_assert(sizeof(Material) == 72, "");
-static_assert(offsetof(Material, stateBitsEntry) == 24, "");
-static_assert(offsetof(Material, techniqueSet) == 56, "");
-static_assert(offsetof(Material, stateBitsTable) == 68, "");
-
-struct trDebugLine_t
-{
-    float start[3];
-    float end[3];
-    float color[4];
-    int depthTest;
-};
-static_assert(sizeof(trDebugLine_t) == 44, "");
-
-struct trDebugString_t
-{
-    float xyz[3];
-    float color[4];
-    float scale;
-    char text[96];
-};
-static_assert(sizeof(trDebugString_t) == 128, "");
-
-struct clientDebugLineInfo_t
-{
-    int max;
-    int num;
-    trDebugLine_t *lines;
-    int *durations;
-};
-static_assert(sizeof(clientDebugLineInfo_t) == 16, "");
-
-struct clientDebugStringInfo_t
-{
-    int max;
-    int num;
-    trDebugString_t *strings;
-    int *durations;
-};
-static_assert(sizeof(clientDebugStringInfo_t) == 16, "");
-
-struct clientDebug_t
-{
-    int prevFromServer;
-    int fromServer;
-    clientDebugStringInfo_t clStrings;
-    clientDebugStringInfo_t svStringsBuffer;
-    clientDebugStringInfo_t svStrings;
-    clientDebugLineInfo_t clLines;
-    clientDebugLineInfo_t svLinesBuffer;
-    clientDebugLineInfo_t svLines;
-};
-static_assert(sizeof(clientDebug_t) == 0x68, "");
-static_assert(offsetof(clientDebug_t, svStringsBuffer) == 0x18, "");
-static_assert(offsetof(clientDebug_t, svLinesBuffer) == 0x48, "");
-
-enum GfxRenderCommand : __int32
-{
-    RC_DRAW_TEXT_3D = 0xE,
-    RC_DRAW_LINES = 0x12,
-    RC_PROJECTION_SET = 0x14,
-};
-
-enum GfxProjectionTypes : __int32
-{
-    GFX_PROJECTION_2D = 0x0,
-    GFX_PROJECTION_3D = 0x1,
-};
-
-struct GfxCmdHeader
-{
-    unsigned short id;
-    unsigned short byteCount;
-};
-static_assert(sizeof(GfxCmdHeader) == 4, "");
-
-struct GfxCmdProjectionSet
-{
-    GfxCmdHeader header;
-    GfxProjectionTypes projection;
-};
-static_assert(sizeof(GfxCmdProjectionSet) == 8, "");
-
-struct GfxPointVertex
-{
-    float xyz[3];
-    unsigned char color[4];
-};
-static_assert(sizeof(GfxPointVertex) == 16, "");
-
-struct GfxCmdDrawLines
-{
-    GfxCmdHeader header;
-    short lineCount;
-    unsigned char width;
-    unsigned char dimensions;
-    GfxPointVertex verts[2];
-};
-static_assert(sizeof(GfxCmdDrawLines) == 40, "");
-static_assert(offsetof(GfxCmdDrawLines, verts) == 8, "");
-
-struct GfxCmdDrawText3D
-{
-    GfxCmdHeader header;
-    float org[3];
-    Font_s *font;
-    float xPixelStep[3];
-    float yPixelStep[3];
-    unsigned char color[4];
-    char text[4];
-};
-static_assert(sizeof(GfxCmdDrawText3D) == 52, "");
-static_assert(offsetof(GfxCmdDrawText3D, text) == 48, "");
-
-struct GfxRenderCommandExecState
-{
-    const void *cmd;
-};
-static_assert(sizeof(GfxRenderCommandExecState) == 4, "");
-
 struct XModel
 {
     const char *name;
@@ -1982,12 +1735,17 @@ enum conChannel_t : __int32
     CON_BUILTIN_CHANNEL_COUNT = 0x19,
 };
 
+struct ImageList
+{
+    unsigned int count;
+    GfxImage *image[2048];
+};
+
 struct XAsset
 {
     XAssetType type;
     XAssetHeader header;
 };
-static_assert(sizeof(XAsset) == 0x8, "");
 
 struct XAssetEntry
 {
@@ -1998,19 +1756,12 @@ struct XAssetEntry
     unsigned __int16 nextOverride;
     unsigned __int16 usageFrame;
 };
-static_assert(sizeof(XAssetEntry) == 0x10, "");
-static_assert(offsetof(XAssetEntry, asset) == 0x0, "");
-static_assert(offsetof(XAssetEntry, zoneIndex) == 0x8, "");
-static_assert(offsetof(XAssetEntry, nextHash) == 0xA, "");
-static_assert(offsetof(XAssetEntry, nextOverride) == 0xC, "");
-static_assert(offsetof(XAssetEntry, usageFrame) == 0xE, "");
 
 union XAssetEntryPoolEntry
 {
     XAssetEntry entry;
     XAssetEntryPoolEntry *next;
 };
-static_assert(sizeof(XAssetEntryPoolEntry) == 0x10, "");
 
 enum svscmd_type : __int32
 {
@@ -2190,7 +1941,6 @@ struct __declspec(align(4)) client_t
     unsigned __int8 statPacketsReceived;
 };
 static_assert(sizeof(client_t) == 666760, "");
-static_assert(__alignof(client_t) == 4, "");
 static_assert(offsetof(client_t, gentity) == 0x21280, "");
 
 struct clientState_s;
@@ -2327,16 +2077,7 @@ static_assert(sizeof(server_t) == 392292, "");
 enum DvarFlags : unsigned __int16
 {
     DVAR_FLAG_NONE = 0x0,
-    DVAR_ARCHIVE = 0x1,
     DVAR_CODINFO = 0x100, // On change, this is sent to all clients (if you are host)
-};
-
-enum DvarSetSource : __int32
-{
-    DVAR_SOURCE_INTERNAL = 0x0,
-    DVAR_SOURCE_EXTERNAL = 0x1,
-    DVAR_SOURCE_SCRIPT = 0x2,
-    DVAR_SOURCE_DEVGUI = 0x3,
 };
 
 union DvarValue
@@ -2391,18 +2132,6 @@ struct dvar_s
     dvar_s *hashNext;
 };
 
-struct CmdArgs
-{
-    int nesting;
-    int localClientNum[8];
-    int controllerIndex[8];
-    int argc[8];
-    const char **argv[8];
-};
-static_assert(sizeof(CmdArgs) == 132, "");
-static_assert(offsetof(CmdArgs, localClientNum) == 4, "");
-static_assert(offsetof(CmdArgs, argv) == 100, "");
-
 struct ScreenPlacement
 {
     float scaleVirtualToReal[2];
@@ -2442,24 +2171,7 @@ static_assert(sizeof(pmove_t) == 272, "");
 
 struct viewState_t;
 
-struct weaponState_t
-{
-    const playerState_s *ps;
-    float xyspeed;
-    float frametime;
-    float vLastMoveAng[3];
-    float fLastIdleFactor;
-    int time;
-    int damageTime;
-    float v_dmg_pitch;
-    float v_dmg_roll;
-    float vGunOffset[3];
-    float vGunSpeed[3];
-    float swayAngles[3];
-    int *weapIdleTime;
-};
-static_assert(sizeof(weaponState_t) == 0x54, "");
-static_assert(offsetof(weaponState_t, swayAngles) == 0x44, "");
+struct weaponState_t;
 
 enum connstate_t
 {
@@ -2567,156 +2279,17 @@ struct cStaticModel_s
     float absmax[3];
 };
 
-enum TraceHitType : __int32
-{
-    TRACE_HITTYPE_NONE = 0,
-    TRACE_HITTYPE_ENTITY = 1,
-    TRACE_HITTYPE_DYNENT_MODEL = 2,
-    TRACE_HITTYPE_DYNENT_BRUSH = 3,
-};
-
-struct trace_t
-{
-    float fraction;
-    float normal[3];
-    int surfaceFlags;
-    int contents;
-    const char *material;
-    TraceHitType hitType;
-    unsigned __int16 hitId;
-    unsigned __int16 modelIndex;
-    unsigned __int16 partName;
-    unsigned __int16 partGroup;
-    bool allsolid;
-    bool startsolid;
-    bool walkable;
-};
-static_assert(sizeof(trace_t) == 44, "");
-static_assert(offsetof(trace_t, normal) == 4, "");
-static_assert(offsetof(trace_t, walkable) == 42, "");
-
-struct cLeafBrushNodeLeaf_t
-{
-    unsigned __int16 *brushes;
-};
-struct cLeafBrushNodeChildren_t
-{
-    float dist;
-    float range;
-    unsigned __int16 childOffset[2];
-};
-union cLeafBrushNodeData_t
-{
-    cLeafBrushNodeLeaf_t leaf;
-    cLeafBrushNodeChildren_t children;
-};
-struct cLeafBrushNode_s
-{
-    unsigned __int8 axis;
-    __int16 leafBrushCount;
-    int contents;
-    cLeafBrushNodeData_t data;
-};
-struct dmaterial_t
-{
-    char material[64];
-    int surfaceFlags;
-    int contentFlags;
-};
-struct CollisionBorder;
-
-struct CollisionPartition
-{
-    unsigned __int8 triCount;
-    unsigned __int8 borderCount;
-    int firstTri;
-    CollisionBorder *borders;
-};
-union CollisionAabbTreeIndex
-{
-    int firstChildIndex;
-    int partitionIndex;
-};
-struct CollisionAabbTree
-{
-    float origin[3];
-    float halfSize[3];
-    unsigned __int16 materialIndex;
-    unsigned __int16 childCount;
-    CollisionAabbTreeIndex u;
-};
-static_assert(sizeof(cLeafBrushNode_s) == 20, "");
-static_assert(sizeof(dmaterial_t) == 72, "");
-static_assert(sizeof(CollisionPartition) == 12, "");
-static_assert(sizeof(CollisionAabbTree) == 32, "");
-
+struct dmaterial_t;
 struct cNode_t;
 struct cLeaf_t;
+struct cLeafBrushNode_s;
 struct CollisionBorder;
-struct GfxPlacement
-{
-    float quat[4];
-    float origin[3];
-};
-enum DynEntityType : __int32
-{
-    DYNENT_TYPE_INVALID = 0,
-    DYNENT_TYPE_CLUTTER = 1,
-    DYNENT_TYPE_DESTRUCT = 2,
-    DYNENT_TYPE_COUNT = 3,
-};
-struct FxEffectDef;
-struct XModelPieces;
-struct PhysPreset;
-struct PhysMass
-{
-    float centerOfMass[3];
-    float momentsOfInertia[3];
-    float productsOfInertia[3];
-};
-struct DynEntityDef
-{
-    DynEntityType type;
-    GfxPlacement pose;
-    XModel *xModel;
-    unsigned __int16 brushModel;
-    unsigned __int16 physicsBrushModel;
-    const FxEffectDef *destroyFx;
-    XModelPieces *destroyPieces;
-    PhysPreset *physPreset;
-    int health;
-    PhysMass mass;
-    int contents;
-};
-struct DynEntityPose
-{
-    GfxPlacement pose;
-    float radius;
-};
-struct DynEntityProps
-{
-    const char *name;
-    bool clientOnly;
-    bool clipMove;
-    bool usePhysics;
-    bool destroyable;
-};
+struct CollisionPartition;
+struct CollisionAabbTree;
+struct DynEntityDef;
+struct DynEntityPose;
 struct DynEntityClient;
-struct DynEntityColl
-{
-    unsigned __int16 sector;
-    unsigned __int16 nextEntInSector;
-    float linkMins[2];
-    float linkMaxs[2];
-};
-static_assert(sizeof(GfxPlacement) == 28, "");
-static_assert(sizeof(DynEntityDef) == 96, "");
-static_assert(offsetof(DynEntityDef, brushModel) == 36, "");
-static_assert(offsetof(DynEntityDef, contents) == 92, "");
-static_assert(sizeof(DynEntityPose) == 32, "");
-static_assert(sizeof(DynEntityProps) == 8, "");
-static_assert(offsetof(DynEntityProps, clipMove) == 5, "");
-static_assert(sizeof(DynEntityColl) == 20, "");
+struct DynEntityColl;
 
 /* 9079 */
 struct clipMap_t
@@ -2772,18 +2345,11 @@ struct clipMap_t
     DynEntityColl *dynEntCollList[2];
     unsigned int checksum;
 };
-static_assert(offsetof(clipMap_t, verts) == 92, "");
-static_assert(offsetof(clipMap_t, partitions) == 120, "");
-static_assert(offsetof(clipMap_t, aabbTrees) == 128, "");
 static_assert(offsetof(clipMap_t, isInUse) == 4, "");
 static_assert(offsetof(clipMap_t, numSubModels) == 132, "");
 static_assert(offsetof(clipMap_t, cmodels) == 136, "");
 static_assert(offsetof(clipMap_t, numBrushes) == 140, "");
 static_assert(offsetof(clipMap_t, brushes) == 144, "");
-static_assert(offsetof(clipMap_t, dynEntCount) == 244, "");
-static_assert(offsetof(clipMap_t, dynEntDefList) == 248, "");
-static_assert(offsetof(clipMap_t, dynEntPoseList) == 256, "");
-static_assert(offsetof(clipMap_t, dynEntCollList) == 272, "");
 
 struct scr_entref_t
 {
@@ -2791,26 +2357,19 @@ struct scr_entref_t
     unsigned __int16 classnum;
 };
 
-enum scr_builtin_type_t : __int32
-{
-    BUILTIN_ANY = 0x0,
-    BUILTIN_DEVELOPER_ONLY = 0x1,
-};
-static_assert(sizeof(scr_builtin_type_t) == 4, "");
-
 /* 9735 */
 struct BuiltinFunctionDef
 {
     const char *actionString;
     void (*actionFunc)();
-    scr_builtin_type_t type;
+    int type;
 };
 
 struct BuiltinMethodDef
 {
     const char *actionString;
     void (*actionFunc)(scr_entref_t);
-    scr_builtin_type_t type;
+    int type;
 };
 
 typedef void (*BuiltinFunction)();
@@ -2946,10 +2505,6 @@ struct centity_s
     float lightingOrigin[3];
     XAnimTree_s *tree;
 };
-static_assert(sizeof(centity_s) == 464, "");
-static_assert(offsetof(centity_s, pose.origin) == 28, "");
-static_assert(offsetof(centity_s, nextState) == 192, "");
-static_assert(offsetof(centity_s, nextValid) == 436, "");
 
 struct playerEntity_t
 {
@@ -3018,240 +2573,6 @@ struct GfxViewport
     int width;
     int height;
 };
-
-// Renderer command buffers shared by the TU4 camera and shadow passes.
-
-struct GfxBackEndData;
-struct MaterialTechnique;
-struct MaterialPass;
-struct MaterialShaderArgument;
-struct MaterialPixelShader;
-struct MaterialVertexShader;
-struct GfxVertex;
-
-struct GfxMatrix
-{
-    float m[4][4];
-};
-
-struct GfxViewParms
-{
-    GfxMatrix viewMatrix;
-    GfxMatrix projectionMatrix;
-    GfxMatrix viewProjectionMatrix;
-    GfxMatrix inverseViewProjectionMatrix;
-    float origin[4];
-    float axis[3][3];
-    float depthHackNearClip;
-    float zNear;
-    int pad;
-};
-
-struct GfxSceneDef
-{
-    int time;
-    float floatTime;
-    float viewOffset[3];
-};
-
-struct GfxScaledPlacement
-{
-    GfxPlacement base;
-    float scale;
-};
-
-struct GfxCodeMatrices
-{
-    GfxMatrix matrix[32];
-};
-
-struct __declspec(align(8)) GfxCmdBufInput
-{
-    float consts[58][4];
-    const GfxImage *codeImages[27];
-    unsigned __int8 codeImageSamplerStates[27];
-    const GfxBackEndData *data;
-};
-
-enum GfxViewMode : __int32
-{
-    VIEW_MODE_NONE = 0x0,
-    VIEW_MODE_3D = 0x1,
-    VIEW_MODE_2D = 0x2,
-    VIEW_MODE_IDENTITY = 0x3,
-};
-
-enum GfxViewportBehavior : __int32
-{
-    GFX_USE_VIEWPORT_FOR_VIEW = 0x0,
-    GFX_USE_VIEWPORT_FULL = 0x1,
-};
-
-struct __declspec(align(16)) GfxCmdBufSourceState
-{
-    GfxCodeMatrices matrices;
-    GfxCmdBufInput input;
-    GfxViewParms viewParms;
-    GfxMatrix shadowLookupMatrix;
-    unsigned __int16 constVersions[90];
-    unsigned __int16 matrixVersions[8];
-    float eyeOffset[4];
-    unsigned int shadowableLightForShadowLookupMatrix;
-    const GfxScaledPlacement *objectPlacement;
-    const GfxViewParms *viewParms3D;
-    unsigned int depthHackFlags;
-    GfxScaledPlacement skinnedPlacement;
-    int cameraView;
-    GfxViewMode viewMode;
-    GfxSceneDef sceneDef;
-    GfxViewport sceneViewport;
-    float materialTime;
-    GfxViewportBehavior viewportBehavior;
-    int renderTargetWidth;
-    int renderTargetHeight;
-    bool viewportIsDirty;
-    unsigned int shadowableLightIndex;
-};
-
-enum MaterialVertexDeclType : __int32
-{
-    VERTDECL_GENERIC = 0x0,
-    VERTDECL_PACKED = 0x1,
-    VERTDECL_WORLD = 0x2,
-    VERTDECL_WORLD_T1N0 = 0x3,
-    VERTDECL_WORLD_T1N1 = 0x4,
-    VERTDECL_WORLD_T2N0 = 0x5,
-    VERTDECL_WORLD_T2N1 = 0x6,
-    VERTDECL_WORLD_T2N2 = 0x7,
-    VERTDECL_WORLD_T3N0 = 0x8,
-    VERTDECL_WORLD_T3N1 = 0x9,
-    VERTDECL_WORLD_T3N2 = 0xA,
-    VERTDECL_WORLD_T4N0 = 0xB,
-    VERTDECL_WORLD_T4N1 = 0xC,
-    VERTDECL_WORLD_T4N2 = 0xD,
-    VERTDECL_POS_TEX = 0xE,
-    VERTDECL_COUNT = 0xF,
-};
-
-enum MaterialTechniqueType : __int32
-{
-    TECHNIQUE_DEPTH_PREPASS = 0x0,
-    TECHNIQUE_BUILD_FLOAT_Z = 0x1,
-    TECHNIQUE_BUILD_SHADOWMAP_DEPTH = 0x2,
-    TECHNIQUE_BUILD_SHADOWMAP_COLOR = 0x3,
-    TECHNIQUE_UNLIT = 0x4,
-    TECHNIQUE_EMISSIVE = 0x5,
-    TECHNIQUE_EMISSIVE_SHADOW = 0x6,
-    TECHNIQUE_LIT_BEGIN = 0x7,
-    TECHNIQUE_LIT = 0x7,
-    TECHNIQUE_LIT_SUN = 0x8,
-    TECHNIQUE_LIT_SUN_SHADOW = 0x9,
-    TECHNIQUE_LIT_SPOT = 0xA,
-    TECHNIQUE_LIT_SPOT_SHADOW = 0xB,
-    TECHNIQUE_LIT_OMNI = 0xC,
-    TECHNIQUE_LIT_OMNI_SHADOW = 0xD,
-    TECHNIQUE_LIT_END = 0xE,
-    TECHNIQUE_LIGHT_SPOT = 0xE,
-    TECHNIQUE_LIGHT_OMNI = 0xF,
-    TECHNIQUE_LIGHT_SPOT_SHADOW = 0x10,
-    TECHNIQUE_FAKELIGHT_NORMAL = 0x11,
-    TECHNIQUE_FAKELIGHT_VIEW = 0x12,
-    TECHNIQUE_SUNLIGHT_PREVIEW = 0x13,
-    TECHNIQUE_CASE_TEXTURE = 0x14,
-    TECHNIQUE_WIREFRAME_SOLID = 0x15,
-    TECHNIQUE_WIREFRAME_SHADED = 0x16,
-    TECHNIQUE_SHADOWCOOKIE_CASTER = 0x17,
-    TECHNIQUE_SHADOWCOOKIE_RECEIVER = 0x18,
-    TECHNIQUE_DEBUG_BUMPMAP = 0x19,
-    TECHNIQUE_COUNT = 0x1A,
-    TECHNIQUE_TOTAL_COUNT = 0x1B,
-    TECHNIQUE_NONE = 0x1C,
-};
-
-enum GfxDepthRangeType : __int32
-{
-    GFX_DEPTH_RANGE_SCENE = 0x0,
-    GFX_DEPTH_RANGE_VIEWMODEL = 0x2,
-    GFX_DEPTH_RANGE_FULL = -1,
-};
-
-enum GfxRenderTargetId : __int32
-{
-    R_RENDERTARGET_SAVED_SCREEN = 0x0,
-    R_RENDERTARGET_FRAME_BUFFER = 0x1,
-    R_RENDERTARGET_SCENE = 0x2,
-    R_RENDERTARGET_RESOLVED_POST_SUN = 0x3,
-    R_RENDERTARGET_RESOLVED_SCENE = 0x4,
-    R_RENDERTARGET_FLOAT_Z = 0x5,
-    R_RENDERTARGET_DYNAMICSHADOWS = 0x6,
-    R_RENDERTARGET_SHADOWCOOKIE = 0x7,
-    R_RENDERTARGET_POST_EFFECT_0 = 0x8,
-    R_RENDERTARGET_POST_EFFECT_1 = 0x9,
-    R_RENDERTARGET_SHADOWMAP_SUN = 0xA,
-    R_RENDERTARGET_SHADOWMAP_SPOT = 0xB,
-    R_RENDERTARGET_HALF_RESAMPLED_SCENE = 0xC,
-    R_RENDERTARGET_COUNT = 0xD,
-    R_RENDERTARGET_NONE = 0xE,
-};
-
-struct GfxCmdBufPrimState
-{
-    D3DDevice *device;
-    D3DIndexBuffer *indexBuffer;
-    MaterialVertexDeclType vertDeclType;
-    struct
-    {
-        unsigned int stride;
-        D3DVertexBuffer *vb;
-        unsigned int offset;
-    } streams[2];
-    D3DVertexDeclaration *vertexDecl;
-};
-
-struct GfxCmdBufState
-{
-    unsigned __int8 refSamplerState[26];
-    unsigned __int8 padding[6];
-    unsigned int samplerState[26];
-    const GfxTexture *samplerTexture[26];
-    GfxCmdBufPrimState prim;
-    const Material *material;
-    MaterialTechniqueType techType;
-    const MaterialTechnique *technique;
-    const MaterialPass *pass;
-    unsigned int passIndex;
-    GfxDepthRangeType depthRangeType;
-    float depthRangeNear;
-    float depthRangeFar;
-    unsigned __int64 vertexShaderConstState[32];
-    unsigned __int64 pixelShaderConstState[256];
-    unsigned __int8 alphaRef;
-    unsigned __int16 *indices;
-    GfxVertex *verts;
-    unsigned int refStateBits[2];
-    unsigned int activeStateBits[2];
-    const MaterialPixelShader *pixelShader;
-    const MaterialVertexShader *vertexShader;
-    GfxViewport viewport;
-    GfxRenderTargetId renderTargetId;
-};
-
-struct GfxCmdBufContext
-{
-    GfxCmdBufSourceState *source;
-    GfxCmdBufState *state;
-};
-
-static_assert(sizeof(GfxViewParms) == 0x140, "");
-static_assert(offsetof(GfxCmdBufSourceState, viewParms) == 0xC30, "");
-static_assert(offsetof(GfxCmdBufSourceState, matrixVersions) == 0xE64, "");
-static_assert(offsetof(GfxCmdBufSourceState, depthHackFlags) == 0xE90, "");
-static_assert(offsetof(GfxCmdBufSourceState, cameraView) == 0xEB4, "");
-static_assert(sizeof(GfxCmdBufSourceState) == 0xF00, "");
-static_assert(offsetof(GfxCmdBufState, refStateBits) == 0xA44, "");
-static_assert(offsetof(GfxCmdBufState, activeStateBits) == 0xA4C, "");
-static_assert(sizeof(GfxCmdBufState) == 0xA70, "");
-static_assert(sizeof(GfxCmdBufContext) == 8, "");
 
 struct refdef_s
 {
@@ -4083,37 +3404,11 @@ struct XFile
     unsigned int blockSize[MAX_XFILE_COUNT];
 };
 
-enum
-{
-    PHYS_ALLOC_LOW = 0x0,
-    PHYS_ALLOC_HIGH = 0x1,
-    PHYS_ALLOC_COUNT = 0x2,
-};
-
-enum DBZoneFlags : __int32
-{
-    DB_ZONE_NONE = 0x0,
-    DB_ZONE_COMMON = 0x1,
-    DB_ZONE_GAME = 0x2,
-    DB_ZONE_LOAD = 0x4,
-    DB_ZONE_PATCH = 0x8,
-    DB_ZONE_DEV = 0x10,
-    DB_ZONE_MOD = 0x20,
-};
-
 struct XZoneName
 {
     char name[64];
     int flags;
 };
-
-struct XZoneInfo
-{
-    const char *name;
-    int allocFlags;
-    int freeFlags;
-};
-static_assert(sizeof(XZoneInfo) == 0xC, "");
 
 struct StreamDelayInfo
 {
@@ -4183,7 +3478,6 @@ struct __declspec(align(32)) serverStatic_t
     float mapCenter[3];
 };
 static_assert(sizeof(serverStatic_t) == 0x1AAE000, "");
-static_assert(offsetof(serverStatic_t, clients) == 0xA100C, "");
 
 struct SpawnVar
 {
@@ -4390,87 +3684,6 @@ struct cgMedia_t
     Material *textDecodeCharactersGlow;
 };
 static_assert(sizeof(cgMedia_t) == 0x27A8, "");
-
-struct GamerSettingState
-{
-    char _pad[0xB05];
-    char customClass[5][16];
-    char _padEnd[0xB];
-};
-static_assert(offsetof(GamerSettingState, customClass) == 0xB05, "");
-static_assert(sizeof(GamerSettingState) == 0xB60, "");
-
-struct __declspec(align(2)) playerStatNetworkData
-{
-    unsigned __int8 playerStats[8192];
-    unsigned __int8 tempStatsBuffer[8192];
-    XSTORAGE_DOWNLOAD_TO_MEMORY_RESULTS statsResults;
-    wchar_t statsServerPath[256];
-    unsigned int statsServerPathLen;
-    bool statsFetched;
-    bool statWriteNeeded;
-    bool firstTimeRunning;
-};
-static_assert(sizeof(playerStatNetworkData) == 0x421C, "");
-
-struct VariableStackBuffer;
-
-union VariableUnion
-{
-    int intValue;
-    float floatValue;
-    unsigned int stringValue;
-    const float *vectorValue;
-    const char *codePosValue;
-    unsigned int pointerValue;
-    VariableStackBuffer *stackValue;
-    unsigned int entityOffset;
-};
-
-struct VariableValue
-{
-    VariableUnion u;
-    int type;
-};
-static_assert(sizeof(VariableValue) == 0x8, "");
-
-struct function_stack_t
-{
-    const char *pos;
-    unsigned int localId;
-    unsigned int localVarCount;
-    VariableValue *top;
-    VariableValue *startTop;
-};
-
-struct function_frame_t
-{
-    function_stack_t fs;
-    int topType;
-};
-
-struct scrVmPub_t
-{
-    unsigned int *localVars;
-    VariableValue *maxstack;
-    int function_count;
-    function_frame_t *function_frame;
-    VariableValue *top;
-    bool debugCode;
-    bool abort_on_error;
-    bool terminal_error;
-    unsigned int inparamcount;
-    unsigned int outparamcount;
-    function_frame_t function_frame_start[32];
-    VariableValue stack[2048];
-};
-
-static_assert(sizeof(function_frame_t) == 0x18, "");
-static_assert(offsetof(scrVmPub_t, top) == 0x10, "");
-static_assert(offsetof(scrVmPub_t, outparamcount) == 0x1C, "");
-static_assert(offsetof(scrVmPub_t, function_frame_start) == 0x20, "");
-static_assert(offsetof(scrVmPub_t, stack) == 0x320, "");
-static_assert(sizeof(scrVmPub_t) == 0x4320, "");
 
 } // namespace mp
 } // namespace iw3

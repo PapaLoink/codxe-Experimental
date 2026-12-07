@@ -48,12 +48,20 @@ std::string NormalizePath(const std::string &path)
 bool WriteFile(const std::string &path, const char *data, int size)
 {
     const std::string normalized = NormalizePath(path);
-    filesystem::CreateParentDirectories(normalized.c_str());
+
+    // Create directories if they do not exist
+    size_t pos = 0;
+    while ((pos = normalized.find('\\', pos)) != std::string::npos)
+    {
+        std::string dir = normalized.substr(0, pos);
+        CreateDirectoryA(dir.c_str(), NULL);
+        pos++;
+    }
 
     std::ofstream file(normalized.c_str(), std::ios::binary);
     if (!file.is_open())
     {
-        Com_PrintError(CON_CHANNEL_ERROR, "Failed to open '%s' for writing\n", normalized.c_str());
+        DbgPrint("[IO] Failed to open file for writing: %s\n", normalized.c_str());
         return false;
     }
 
@@ -67,6 +75,7 @@ std::string ReadTextFile(const std::string &path)
     std::ifstream file(normalized, std::ios::binary);
     if (!file)
     {
+        DbgPrint("ReadTextFile: Failed to open file: %s\n", normalized.c_str());
         return "";
     }
 
@@ -87,6 +96,7 @@ std::vector<unsigned char> ReadBinaryFile(const std::string &path)
     std::ifstream file(normalized, std::ios::binary);
     if (!file)
     {
+        DbgPrint("[IO] ReadBinaryFile: Failed to open file: %s\n", normalized.c_str());
         return std::vector<unsigned char>();
     }
 
@@ -100,7 +110,7 @@ std::vector<unsigned char> ReadBinaryFile(const std::string &path)
 
     if (!file.good() && !file.eof())
     {
-        Com_PrintError(CON_CHANNEL_ERROR, "Failed to read '%s'\n", normalized.c_str());
+        DbgPrint("[IO] ReadBinaryFile: Error reading file: %s\n", normalized.c_str());
         return std::vector<unsigned char>();
     }
 
@@ -114,7 +124,7 @@ namespace Asset
 
 std::string get_load_dir()
 {
-    return "codxe:\\internal";
+    return "game:\\_codxe\\internal";
 }
 namespace MapEnts_
 {
@@ -124,12 +134,7 @@ std::string mapents_buffer;
 void override_(MapEnts *asset)
 {
     // _load\maps\airplane.d3dbsp.ents
-    const std::string filename = map_ents::BuildPath(Asset::get_load_dir().c_str(), asset->name);
-    if (filename.empty())
-    {
-        return;
-    }
-
+    const std::string filename = Asset::get_load_dir() + "\\" + asset->name + ".ents";
     const std::string buffer = FS::ReadTextFile(filename);
 
     if (buffer.empty())
@@ -141,6 +146,8 @@ void override_(MapEnts *asset)
     {
         mapents_buffer.clear();
     }
+
+    DbgPrint("Overriding map_ents '%s'\n", asset->name);
 
     mapents_buffer.assign(buffer);
 
@@ -168,6 +175,8 @@ void override_(RawFile *asset)
     {
         return;
     }
+
+    DbgPrint("Overriding rawfile '%s'\n", asset->name);
 
     auto itr = rawfile_buffers.find(asset->name);
     if (itr != rawfile_buffers.end())
@@ -429,27 +438,30 @@ const ZoneOverride ZONE_OVERRIDES[] = {
 
 int g_zoneOverrideIndex = -1;
 
-void mpsp::OnAssetLink(XAsset *asset)
+Detour DB_LinkXAssetEntry_Detour;
+XAssetEntry *DB_LinkXAssetEntry_Hook(XAssetEntry *newEntry, int allowOverride)
 {
-    XAsset xasset = *asset;
+    XAsset xasset;
+    xasset.type = newEntry->asset.type;
+    xasset.header = newEntry->asset.header;
 
     if (mpsp::is_sp_map)
     {
-        switch (asset->type)
+        switch (newEntry->asset.type)
         {
         case ASSET_TYPE_MAP_ENTS:
         {
-            Asset::MapEnts_::override_(asset->header.mapEnts);
+            Asset::MapEnts_::override_(newEntry->asset.header.mapEnts);
             break;
         }
         case ASSET_TYPE_RAWFILE:
         {
-            Asset::RawFile_::override_(asset->header.rawfile);
+            Asset::RawFile_::override_(newEntry->asset.header.rawfile);
             break;
         }
         case ASSET_TYPE_GAMEWORLD_SP:
         {
-            asset->type = ASSET_TYPE_GAMEWORLD_MP;
+            newEntry->asset.type = ASSET_TYPE_GAMEWORLD_MP;
             break;
         }
         // Hijack the reference asset ',' mechanism to avoid reaching asset limits.
@@ -468,6 +480,8 @@ void mpsp::OnAssetLink(XAsset *asset)
         }
         }
     }
+
+    return DB_LinkXAssetEntry_Detour.GetOriginal<DB_LinkXAssetEntry_t>()(newEntry, allowOverride);
 }
 
 Detour Com_sprintf_Detour;
@@ -743,16 +757,11 @@ int DB_AuthLoad_Inflate_Hook(z_stream_s *stream, int flush)
     }
 }
 
-Detour DB_AuthLoad_InflateEnd_Detour;
-void DB_AuthLoad_InflateEnd_Hook(z_stream_s *stream)
+void DB_ReallocXAssetPool(XAssetType type, unsigned int newSize)
 {
-    if (g_isSecure)
-    {
-        DB_AuthLoad_InflateEnd_Detour.GetOriginal<DB_AuthLoad_InflateEnd_t>()(stream);
-        return;
-    }
-
-    inflateEnd(stream);
+    void *pool_entry = malloc(newSize * DB_GetXAssetTypeSize(type));
+    DB_XAssetPool[type] = pool_entry;
+    g_poolSize[type] = newSize;
 }
 
 mpsp::mpsp()
@@ -769,8 +778,9 @@ mpsp::mpsp()
     DB_AuthLoad_Inflate_Detour = Detour(DB_AuthLoad_Inflate, DB_AuthLoad_Inflate_Hook);
     DB_AuthLoad_Inflate_Detour.Install();
 
-    DB_AuthLoad_InflateEnd_Detour = Detour(DB_AuthLoad_InflateEnd, DB_AuthLoad_InflateEnd_Hook);
-    DB_AuthLoad_InflateEnd_Detour.Install();
+    // Rewrite some assets before linking
+    DB_LinkXAssetEntry_Detour = Detour(DB_LinkXAssetEntry, DB_LinkXAssetEntry_Hook);
+    DB_LinkXAssetEntry_Detour.Install();
 
     Load_XAssetArrayCustom_Detour = Detour(Load_XAssetArrayCustom, Load_XAssetArrayCustom_Stub);
     Load_XAssetArrayCustom_Detour.Install();
@@ -780,5 +790,21 @@ mpsp::mpsp()
     SV_AddEntitiesVisibleFromPoint_Detour = Detour(SV_AddEntitiesVisibleFromPoint, SV_AddEntitiesVisibleFromPoint_Hook);
     SV_AddEntitiesVisibleFromPoint_Detour.Install();
 }
+
+mpsp::~mpsp()
+{
+    Com_sprintf_Detour.Remove();
+
+    DB_LoadXFileInternal_Detour.Remove();
+
+    DB_AuthLoad_Inflate_Detour.Remove();
+
+    DB_LinkXAssetEntry_Detour.Remove();
+
+    Load_XAssetArrayCustom_Detour.Remove();
+
+    SV_AddEntitiesVisibleFromPoint_Detour.Remove();
+}
+
 } // namespace mp
 } // namespace iw3

@@ -10,9 +10,12 @@ class BrushCollision : public Module
 {
   public:
     BrushCollision();
+    ~BrushCollision();
 
-    static void OnDvarInit();
-    static void OnCGDrawActive(int localClientNum);
+    const char *get_name() override
+    {
+        return "BrushCollision";
+    };
 };
 } // namespace mp
 } // namespace t4

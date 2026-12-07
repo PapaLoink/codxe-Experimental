@@ -1,22 +1,10 @@
 #include "pch.h"
-#include "common/brush_collision_tracker.h"
 #include "clipmap.h"
-
-namespace
-{
-const int CONTENTS_PLAYERCLIP = 0x10000;
-}
+#include "g_scr_main.h"
+#include "events.h"
 
 iw4::mp_tu6::dvar_t *noclip_brushes = nullptr;
-
-void RemoveBrushCollision(unsigned int index)
-{
-    if (iw4::mp_tu6::cm->brushContents[index] & CONTENTS_PLAYERCLIP)
-    {
-        brush_collision_tracker::MarkModified(index);
-        iw4::mp_tu6::cm->brushContents[index] &= ~CONTENTS_PLAYERCLIP;
-    }
-}
+std::vector<int> original_brush_contents;
 
 Detour DB_LinkXAssetEntry1_Detour;
 
@@ -36,7 +24,15 @@ iw4::mp_tu6::XAssetEntryPoolEntry *DB_LinkXAssetEntry1_Hook(iw4::mp_tu6::XAssetT
 
     if (type == iw4::mp_tu6::ASSET_TYPE_CLIPMAP_MP)
     {
-        brush_collision_tracker::Clear();
+        // Resize the vector to match the number of brushes
+        original_brush_contents.resize(header->clipMap->numBrushes);
+
+        // Save original contents
+        for (int i = 0; i < header->clipMap->numBrushes; ++i)
+        {
+            original_brush_contents[i] =
+                header->clipMap->brushContents[i]; // Assuming this is the field you want to save
+        }
     }
 
     return entry;
@@ -45,25 +41,23 @@ iw4::mp_tu6::XAssetEntryPoolEntry *DB_LinkXAssetEntry1_Hook(iw4::mp_tu6::XAssetT
 void RestoreBrushContents()
 {
     assert(iw4::mp_tu6::cm->isInUse);
+    assert(original_brush_contents.size() == static_cast<size_t>(iw4::mp_tu6::cm->numBrushes));
 
-    for (unsigned int i = 0; i < iw4::mp_tu6::cm->numBrushes; ++i)
+    // Restore original contents
+    for (int i = 0; i < iw4::mp_tu6::cm->numBrushes; ++i)
     {
-        if (brush_collision_tracker::WasModified(i))
-        {
-            iw4::mp_tu6::cm->brushContents[i] |= CONTENTS_PLAYERCLIP;
-        }
+        iw4::mp_tu6::cm->brushContents[i] = original_brush_contents[i];
     }
-
-    brush_collision_tracker::Clear();
 }
 
 void RemoveAllBrushCollision()
 {
     assert(iw4::mp_tu6::cm->isInUse);
+    assert(original_brush_contents.size() == static_cast<size_t>(iw4::mp_tu6::cm->numBrushes));
 
-    for (unsigned int i = 0; i < iw4::mp_tu6::cm->numBrushes; ++i)
+    for (int i = 0; i < iw4::mp_tu6::cm->numBrushes; ++i)
     {
-        RemoveBrushCollision(i);
+        iw4::mp_tu6::cm->brushContents[i] &= ~CONTENTS_PLAYERCLIP; // Disable player collision
     }
 }
 
@@ -137,42 +131,53 @@ void DisablePlayerClipOnIntersectingBrushes(iw4::mp_tu6::scr_entref_t entref)
     iw4::mp_tu6::CG_GameMessage(0, iw4::mp_tu6::va("^2Disabled collision for brushes: %s", new_value.c_str()));
 }
 
-void clipmap::OnCGDrawActive(int)
-{
-    if (iw4::mp_tu6::R_CheckDvarModified(noclip_brushes))
-    {
-        assert(iw4::mp_tu6::cm->isInUse);
-
-        std::string value = noclip_brushes->current.string;
-
-        if (value == "")
-        {
-            RestoreBrushContents();
-        }
-        else if (value == "*")
-        {
-            RemoveAllBrushCollision();
-        }
-        else
-        {
-            RestoreBrushContents();
-            const auto brush_indices = ParseSpaceSeparatedInts(value);
-            for (size_t i = 0; i < brush_indices.size(); ++i)
-            {
-                const int idx = brush_indices[i];
-                if (idx < 0 || idx >= iw4::mp_tu6::cm->numBrushes)
-                {
-                    iw4::mp_tu6::CG_GameMessage(0, iw4::mp_tu6::va("^1Error: Invalid brush index %d for map", idx));
-                    continue;
-                }
-                RemoveBrushCollision(idx);
-            }
-        }
-    }
-}
-
 clipmap::clipmap()
 {
     DB_LinkXAssetEntry1_Detour = Detour(iw4::mp_tu6::DB_LinkXAssetEntry1, DB_LinkXAssetEntry1_Hook);
     DB_LinkXAssetEntry1_Detour.Install();
+
+    iw4::mp_tu6::Scr_AddMethod("disableplayercliponintersectingbrushes", DisablePlayerClipOnIntersectingBrushes,
+                               iw4::mp_tu6::BUILTIN_ANY);
+
+    Events::OnCG_DrawActive(
+        []()
+        {
+            if (iw4::mp_tu6::R_CheckDvarModified(noclip_brushes))
+            {
+                assert(iw4::mp_tu6::cm->isInUse);
+                assert(original_brush_contents.size() == static_cast<size_t>(iw4::mp_tu6::cm->numBrushes));
+
+                std::string value = noclip_brushes->current.string;
+
+                if (value == "")
+                {
+                    RestoreBrushContents();
+                }
+                else if (value == "*")
+                {
+                    RemoveAllBrushCollision();
+                }
+                else
+                {
+                    RestoreBrushContents();
+                    const auto brush_indices = ParseSpaceSeparatedInts(value);
+                    for (size_t i = 0; i < brush_indices.size(); ++i)
+                    {
+                        const int idx = brush_indices[i];
+                        if (idx < 0 || idx >= iw4::mp_tu6::cm->numBrushes)
+                        {
+                            iw4::mp_tu6::CG_GameMessage(
+                                0, iw4::mp_tu6::va("^1Error: Invalid brush index %d for map", idx));
+                            continue;
+                        }
+                        iw4::mp_tu6::cm->brushContents[idx] &= ~CONTENTS_PLAYERCLIP;
+                    }
+                }
+            }
+        });
+}
+
+clipmap::~clipmap()
+{
+    DB_LinkXAssetEntry1_Detour.Remove();
 }

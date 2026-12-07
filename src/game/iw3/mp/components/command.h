@@ -10,9 +10,14 @@ class command : public Module
 {
   public:
     command();
+    ~command();
+
+    const char *get_name() override
+    {
+        return "command";
+    };
 
     static void add(const char *name, void (*callback)());
-    static void OnCmdInit();
 
   private:
     static cmd_function_s *allocate();

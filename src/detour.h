@@ -12,7 +12,6 @@
 #define DETOUR_H
 
 #include <xtl.h>
-#include <xkelib.h>
 #include <stdint.h>
 
 #define MASK_N_BITS(N) ((1 << (N)) - 1)
@@ -90,6 +89,11 @@
 
 #define POWERPC_BRANCH_OPTIONS_ALWAYS (20)
 
+extern "C"
+{
+    NTSYSAPI BOOL NTAPI MmIsAddressValid(IN PVOID Address);
+}
+
 class Detour
 {
   public:
@@ -123,6 +127,16 @@ class Detour
                                  _In_ bool PreserveRegister = false)
     {
         return Detour::WriteFarBranchEx(Destination, BranchTarget, Linked, PreserveRegister);
+    }
+
+    static SIZE_T GetTrampolinePoolSize()
+    {
+        return Detour::TrampolineSize;
+    }
+
+    static void ResetTrampolinePool(SIZE_T size = 0)
+    {
+        Detour::TrampolineSize = size;
     }
 
     //
@@ -275,7 +289,7 @@ class Detour
         }
     }
 
-    bool Install(bool PreserveReturnRegister = true)
+    bool Install()
     {
         //
         // Check if we are already hooked.
@@ -284,18 +298,6 @@ class Detour
             return false;
 
         const auto HookSize = Detour::WriteFarBranch(NULL, this->HookTarget, false, false);
-
-        // Each displaced instruction and the return jump can take a preserving far branch.
-        const auto MaxTrampolineSize =
-            (HookSize / sizeof(UINT32) + 1) * Detour::WriteFarBranch(NULL, this->HookTarget, false, true);
-        if (Detour::TrampolineSize + MaxTrampolineSize > sizeof(Detour::TrampolineBuffer))
-        {
-            this->TrampolineAddress = static_cast<BYTE *>(this->HookSource);
-            DbgPrint("[codxe][Detour] ERROR: Trampoline pool exhausted (%p -> %p, %u/%u bytes used, need up to %u).\n",
-                     this->HookSource, this->HookTarget, static_cast<unsigned>(Detour::TrampolineSize),
-                     static_cast<unsigned>(sizeof(Detour::TrampolineBuffer)), static_cast<unsigned>(MaxTrampolineSize));
-            return false;
-        }
 
         //
         // Save the original instructions for unhooking later on.
@@ -323,8 +325,7 @@ class Detour
         const auto AfterBranchAddress = (void *)((UINT32)this->HookSource + HookSize);
 
         Detour::TrampolineSize +=
-            Detour::WriteFarBranch(&Detour::TrampolineBuffer[Detour::TrampolineSize], AfterBranchAddress, false,
-                                   PreserveReturnRegister);
+            Detour::WriteFarBranch(&Detour::TrampolineBuffer[Detour::TrampolineSize], AfterBranchAddress, false, true);
 
         //
         // Finally write the branch to the function that we are hooking.
@@ -370,7 +371,7 @@ class Detour
     //
     // Shared
     //
-    static BYTE TrampolineBuffer[8 * 1024];
+    static BYTE TrampolineBuffer[200 * 20];
     static SIZE_T TrampolineSize;
 };
 

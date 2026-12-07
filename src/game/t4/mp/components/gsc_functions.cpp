@@ -1,24 +1,50 @@
 #include "pch.h"
 #include "gsc_functions.h"
-#include "mods.h"
-#include "common/gsc_registry.h"
-#include "common/script_files.h"
-#include "sv_bots.h"
 
 namespace t4
 {
 namespace mp
 {
-std::unordered_map<const char *, const char *> GSCFunctions::ReplacedFunctions;
-static void CloseAllScriptFiles()
+
+#define MAX_SCRIPT_FILEHANDLES 8
+
+struct ScriptFileHandle_t
 {
-    script_files::CloseAll();
+    FILE *fh;
+    char filename[MAX_PATH];
+};
+
+static ScriptFileHandle_t s_scriptFiles[MAX_SCRIPT_FILEHANDLES];
+
+static std::string BuildScriptFilePath(const char *filename)
+{
+    if ((filename[0] && filename[1] == ':') || strncmp(filename, "game:\\", 6) == 0)
+        return filename;
+
+    std::string base = Config::GetModBasePath();
+    if (base.empty())
+        return filename;
+
+    std::string rel(filename);
+    for (size_t i = 0; i < rel.size(); ++i)
+    {
+        if (rel[i] == '/')
+            rel[i] = '\\';
+    }
+
+    return base + "\\" + rel;
 }
 
-void GSCFunctions::OnVMShutdown()
+static void CloseAllScriptFiles()
 {
-    ReplacedFunctions.clear();
-    CloseAllScriptFiles();
+    for (int i = 0; i < MAX_SCRIPT_FILEHANDLES; ++i)
+    {
+        if (s_scriptFiles[i].fh)
+        {
+            fclose(s_scriptFiles[i].fh);
+            memset(&s_scriptFiles[i], 0, sizeof(ScriptFileHandle_t));
+        }
+    }
 }
 
 static void GScr_FS_TestFile()
@@ -27,7 +53,7 @@ static void GScr_FS_TestFile()
         Scr_Error("Usage: fs_testfile(<filename>)", SCRIPTINSTANCE_SERVER);
 
     const char *filename = Scr_GetString(0, SCRIPTINSTANCE_SERVER);
-    const std::string fullpath = ModList::ResolvePath(filename);
+    std::string fullpath = BuildScriptFilePath(filename);
     FILE *f = fopen(fullpath.c_str(), "r");
     if (f)
     {
@@ -61,19 +87,39 @@ static void GScr_FS_FOpen()
         return;
     }
 
-    const std::string fullpath = ModList::ResolvePath(filename);
+    std::string fullpath = BuildScriptFilePath(filename);
 
     if (fmode[0] == 'w' || fmode[0] == 'a')
-        filesystem::CreateParentDirectories(fullpath.c_str());
-
-    const int handle = script_files::Open(fullpath.c_str(), fmode);
-    if (handle == script_files::NO_FREE_HANDLES)
     {
-        Scr_Error("fs_fopen: exceeded maximum open file handles", SCRIPTINSTANCE_SERVER);
-        return;
+        char dirpath[256];
+        strncpy(dirpath, fullpath.c_str(), sizeof(dirpath) - 1);
+        dirpath[sizeof(dirpath) - 1] = '\0';
+        char *last_slash = strrchr(dirpath, '\\');
+        if (last_slash)
+        {
+            *last_slash = '\0';
+            filesystem::create_nested_dirs(dirpath);
+        }
     }
 
-    Scr_AddInt(handle, SCRIPTINSTANCE_SERVER);
+    for (int i = 0; i < MAX_SCRIPT_FILEHANDLES; ++i)
+    {
+        if (!s_scriptFiles[i].fh)
+        {
+            s_scriptFiles[i].fh = fopen(fullpath.c_str(), fmode);
+            if (!s_scriptFiles[i].fh)
+            {
+                Scr_AddInt(0, SCRIPTINSTANCE_SERVER);
+                return;
+            }
+
+            strncpy(s_scriptFiles[i].filename, filename, sizeof(s_scriptFiles[i].filename) - 1);
+            Scr_AddInt(i + 1, SCRIPTINSTANCE_SERVER);
+            return;
+        }
+    }
+
+    Scr_Error("fs_fopen: exceeded maximum open file handles", SCRIPTINSTANCE_SERVER);
 }
 
 static void GScr_FS_FClose()
@@ -82,11 +128,15 @@ static void GScr_FS_FClose()
         Scr_Error("Usage: fs_fclose(<filehandle>)", SCRIPTINSTANCE_SERVER);
 
     int fh = Scr_GetInt(0, SCRIPTINSTANCE_SERVER, 0, -1);
-    if (!script_files::IsValidHandle(fh))
+    if (fh < 1 || fh > MAX_SCRIPT_FILEHANDLES)
         Scr_Error("fs_fclose: invalid filehandle", SCRIPTINSTANCE_SERVER);
 
-    if (script_files::Get(fh))
-        script_files::Close(fh);
+    ScriptFileHandle_t &slot = s_scriptFiles[fh - 1];
+    if (slot.fh)
+    {
+        fclose(slot.fh);
+        memset(&slot, 0, sizeof(ScriptFileHandle_t));
+    }
 }
 
 static void GScr_FS_ReadLine()
@@ -98,15 +148,15 @@ static void GScr_FS_ReadLine()
         Scr_Error("fs_readline: Scr_AddString/Scr_AddUndefined addresses are not set", SCRIPTINSTANCE_SERVER);
 
     int fh = Scr_GetInt(0, SCRIPTINSTANCE_SERVER, 0, -1);
-    if (!script_files::IsValidHandle(fh))
+    if (fh < 1 || fh > MAX_SCRIPT_FILEHANDLES)
         Scr_Error("fs_readline: invalid filehandle", SCRIPTINSTANCE_SERVER);
 
-    FILE *file = script_files::Get(fh);
-    if (!file)
+    ScriptFileHandle_t &slot = s_scriptFiles[fh - 1];
+    if (!slot.fh)
         Scr_Error("fs_readline: filehandle is not open", SCRIPTINSTANCE_SERVER);
 
     char buffer[8192];
-    if (!fgets(buffer, sizeof(buffer), file))
+    if (!fgets(buffer, sizeof(buffer), slot.fh))
     {
         Scr_AddUndefined(SCRIPTINSTANCE_SERVER);
         return;
@@ -125,15 +175,15 @@ static void GScr_FS_WriteLine()
         Scr_Error("Usage: fs_writeline(<filehandle>, <data>)", SCRIPTINSTANCE_SERVER);
 
     int fh = Scr_GetInt(0, SCRIPTINSTANCE_SERVER, 0, -1);
-    if (!script_files::IsValidHandle(fh))
+    if (fh < 1 || fh > MAX_SCRIPT_FILEHANDLES)
         Scr_Error("fs_writeline: invalid filehandle", SCRIPTINSTANCE_SERVER);
 
-    FILE *file = script_files::Get(fh);
-    if (!file)
+    ScriptFileHandle_t &slot = s_scriptFiles[fh - 1];
+    if (!slot.fh)
         Scr_Error("fs_writeline: filehandle is not open", SCRIPTINSTANCE_SERVER);
 
     const char *data = Scr_GetString(1, SCRIPTINSTANCE_SERVER);
-    Scr_AddInt(fprintf(file, "%s\n", data) >= 0, SCRIPTINSTANCE_SERVER);
+    Scr_AddInt(fprintf(slot.fh, "%s\n", data) >= 0, SCRIPTINSTANCE_SERVER);
 }
 
 static void GScr_CmdExec()
@@ -175,108 +225,32 @@ void GSCrGetPlayerclipBrushesContainingPoint()
     }
 }
 
-Detour GSCFunctions::VM_Execute_Detour;
-
-const char *GSCFunctions::GetCodePosForParam(int index)
+static struct
 {
-    const int numParams = static_cast<int>(Scr_GetNumParam(SCRIPTINSTANCE_SERVER));
-
-    if (index < 0 || index >= numParams)
-        return nullptr;
-
-    const VariableValue *value = &scrVmPub[SCRIPTINSTANCE_SERVER].top[-index];
-
-    if (value->type != VAR_FUNCTION)
-        return nullptr;
-
-    return value->u.codePosValue;
-}
-
-const char *GSCFunctions::GetReplacedPos(const char *pos, scriptInstance_t inst)
-{
-    if (inst != SCRIPTINSTANCE_SERVER || !pos || ReplacedFunctions.empty())
-        return pos;
-
-    const auto it = ReplacedFunctions.find(pos);
-    return it != ReplacedFunctions.end() ? it->second : pos;
-}
-
-extern "C" const char *T4_GetReplacedPos(const char *pos, scriptInstance_t inst)
-{
-    return GSCFunctions::GetReplacedPos(pos, inst);
-}
-
-__declspec(naked) void GSCFunctions::VM_Execute_Hook()
-{
-    __asm
-    {
-        mr      r3, r10
-        mr      r4, r31
-        bl      T4_GetReplacedPos
-
-        mr      r10, r3
-
-        addi    r11, r10, 1
-        lbz     r9, 0(r10)
-        addi    r10, r27, -0x4068
-        slwi    r21, r31, 2
-
-        lis     r12, 0x8234
-        ori     r12, r12, 0x6480
-        mtctr   r12
-        bctr
-    }
-}
-
-void GSCFunctions::ReplaceFunc()
-{
-    if (Scr_GetNumParam(SCRIPTINSTANCE_SERVER) != 2)
-    {
-        Scr_Error("replacefunc: expected two function parameters", SCRIPTINSTANCE_SERVER);
-        return;
-    }
-
-    const char *what = GetCodePosForParam(0);
-    const char *with = GetCodePosForParam(1);
-
-    if (!what)
-    {
-        Scr_Error("replacefunc: first parameter must be a function", SCRIPTINSTANCE_SERVER);
-        return;
-    }
-
-    if (!with)
-    {
-        Scr_Error("replacefunc: second parameter must be a function", SCRIPTINSTANCE_SERVER);
-        return;
-    }
-
-    ReplacedFunctions[what] = with;
-}
-
-static const gsc::Entry<BuiltinFunction> functions[] = {
-    {"addtestclient", GScr_AddTestClient, BUILTIN_ANY},
-    {"replacefunc", GSCFunctions::ReplaceFunc, BUILTIN_ANY},
-    {"getplayerclipbrushescontainingpoint", GSCrGetPlayerclipBrushesContainingPoint, BUILTIN_ANY},
-    {"fs_testfile", GScr_FS_TestFile, BUILTIN_ANY},
-    {"fs_fopen", GScr_FS_FOpen, BUILTIN_ANY},
-    {"fs_fclose", GScr_FS_FClose, BUILTIN_ANY},
-    {"fs_readline", GScr_FS_ReadLine, BUILTIN_ANY},
-    {"fs_writeline", GScr_FS_WriteLine, BUILTIN_ANY},
-    {"cmdexec", GScr_CmdExec, BUILTIN_ANY},
+    const char *name;
+    BuiltinFunction handler;
+} gsc_functions[] = {
+    {"getplayerclipbrushescontainingpoint", GSCrGetPlayerclipBrushesContainingPoint},
+    {"fs_testfile", GScr_FS_TestFile},
+    {"fs_fopen", GScr_FS_FOpen},
+    {"fs_fclose", GScr_FS_FClose},
+    {"fs_readline", GScr_FS_ReadLine},
+    {"fs_writeline", GScr_FS_WriteLine},
+    {"cmdexec", GScr_CmdExec},
+    {nullptr, nullptr} // Terminator
 };
 
 Detour Scr_GetFunction_Detour;
 
 BuiltinFunction Scr_GetFunction_Hook(const char **pName, int *type)
 {
-    if (pName)
+    if (pName != nullptr)
     {
-        const gsc::Entry<BuiltinFunction> *function = gsc::Find(*pName, functions);
-        if (function)
+        const auto *func = gsc_functions;
+        for (; func->name != nullptr; ++func)
         {
-            *type = function->type;
-            return function->actionFunc;
+            if (_stricmp(*pName, func->name) == 0)
+                return func->handler;
         }
     }
     return Scr_GetFunction_Detour.GetOriginal<decltype(&Scr_GetFunction_Hook)>()(pName, type);
@@ -286,10 +260,12 @@ GSCFunctions::GSCFunctions()
 {
     Scr_GetFunction_Detour = Detour(Scr_GetFunction, Scr_GetFunction_Hook);
     Scr_GetFunction_Detour.Install();
+}
 
-    // Intercept TU7 VM_Execute's opcode fetch, then resume at 0x82346480.
-    VM_Execute_Detour = Detour(reinterpret_cast<void *>(0x82346470), reinterpret_cast<const void *>(VM_Execute_Hook));
-    VM_Execute_Detour.Install();
+GSCFunctions::~GSCFunctions()
+{
+    Scr_GetFunction_Detour.Remove();
+    CloseAllScriptFiles();
 }
 } // namespace mp
 } // namespace t4

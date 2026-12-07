@@ -10,9 +10,12 @@ class cg : public Module
 {
   public:
     cg();
+    ~cg();
 
-    static void OnDvarInit();
-    static void OnCGDrawActive(int localClientNum);
+    const char *get_name() override
+    {
+        return "cg";
+    };
 };
 } // namespace mp
 } // namespace iw3

@@ -14,15 +14,18 @@ void *ResolveFunction(const char *moduleName, unsigned int ordinal)
     return GetProcAddress(moduleHandle, reinterpret_cast<const char *>(ordinal));
 }
 
-const DWORD XNOTIFY_DELAY_MS = 1000;
-
-struct Notification
+enum XNotifyQueueUIType
 {
-    volatile LONG inUse;
-    WCHAR displayText[160];
+    XNOTIFYUI_TYPE_GENERIC = 3,
+    XNOTIFYUI_TYPE_EXCLAIM = 34,
 };
 
-Notification g_notifications[2];
+typedef int (*XNotifyQueueUI_t)(XNotifyQueueUIType type, DWORD user_index, DWORD areas, const WCHAR *display_text,
+                                void *context_data);
+static XNotifyQueueUI_t XNotifyQueueUI = reinterpret_cast<XNotifyQueueUI_t>(ResolveFunction("xam.xex", 656));
+
+const DWORD XNOTIFY_USER_INDEX_ANY = 0x000000FF;
+const DWORD XNOTIFY_AREA_SYSTEM = 0x00000001;
 
 /**
  * Check if we are running in Xenia Canary.
@@ -39,8 +42,7 @@ bool DetectXenia()
 
 bool DetectDevkit()
 {
-    const DWORD HARDWARE_FLAG_NOT_RETAIL = 0x10;
-    return (XboxHardwareInfo->Flags & HARDWARE_FLAG_NOT_RETAIL) != 0;
+    return (*(DWORD *)0x8E038610 & 0x8000) ? false : true;
 }
 
 Environment DetectEnvironment()
@@ -71,16 +73,6 @@ void CopyAsciiToWide(const char *source, WCHAR *destination, size_t destination_
 
     destination[i] = L'\0';
 }
-
-DWORD WINAPI NotifyThread(void *argument)
-{
-    Notification *notification = static_cast<Notification *>(argument);
-
-    Sleep(XNOTIFY_DELAY_MS);
-    XNotifyQueueUI(XNOTIFYUI_TYPE_EXCLAIM, XUSER_INDEX_ANY, XNOTIFY_SYSTEM, notification->displayText, nullptr);
-    InterlockedExchange(&notification->inUse, 0);
-    return 0;
-}
 } // namespace
 
 Environment GetEnvironment()
@@ -105,41 +97,22 @@ const char *GetEnvironmentName(Environment environment)
     }
 }
 
+void ApplySystemPatches()
+{
+    // Allow XNotifyQueueUI to be called from system threads.
+    *(volatile uint16_t *)0x816A3158 = 0x4800;
+}
+
 void Notify(const char *message)
 {
     assert(message != nullptr);
 
-    Notification *notification = nullptr;
-    for (size_t i = 0; i < ARRAYSIZE(g_notifications); i++)
-    {
-        if (InterlockedCompareExchange(&g_notifications[i].inUse, 1, 0) == 0)
-        {
-            notification = &g_notifications[i];
-            break;
-        }
-    }
-
-    if (notification == nullptr)
-    {
-        DbgPrint("[codxe] Notification queue is full.\n");
-        return;
-    }
-
     char branded_message[160];
     _snprintf_s(branded_message, sizeof(branded_message), _TRUNCATE, "CoD Xe: %s", message);
-    CopyAsciiToWide(branded_message, notification->displayText, ARRAYSIZE(notification->displayText));
 
-    HANDLE thread = nullptr;
-    const NTSTATUS status =
-        ExCreateThread(&thread, 0, nullptr, nullptr, NotifyThread, notification, EX_CREATE_FLAG_TITLE_EXEC);
-    if (!NT_SUCCESS(status))
-    {
-        InterlockedExchange(&notification->inUse, 0);
-        DbgPrint("[codxe] Failed to create notification thread: 0x%08X.\n", status);
-        return;
-    }
-
-    CloseHandle(thread);
+    WCHAR display_text[160];
+    CopyAsciiToWide(branded_message, display_text, ARRAYSIZE(display_text));
+    XNotifyQueueUI(XNOTIFYUI_TYPE_EXCLAIM, XNOTIFY_USER_INDEX_ANY, XNOTIFY_AREA_SYSTEM, display_text, nullptr);
 }
 
 } // namespace xbox

@@ -6,18 +6,16 @@ namespace iw3
 {
 namespace mp
 {
-class Stats : public Module
+class stats : public Module
 {
   public:
-    Stats();
+    stats();
+    ~stats();
 
-    static void EnsureOfflineStats(int localClientNum);
-    static void BeginSplitScreenClassEdit(UiContext *dc);
-
-  private:
-    friend class UIScript;
-
-    static void LoadStatsScript(int localClientNum, const char **args);
+    const char *get_name() override
+    {
+        return "stats";
+    }
 };
 } // namespace mp
 } // namespace iw3

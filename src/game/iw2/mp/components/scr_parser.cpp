@@ -1,5 +1,4 @@
 #include "pch.h"
-#include "common/gsc_loader.h"
 #include "scr_parser.h"
 
 namespace iw2
@@ -16,14 +15,58 @@ char *Scr_AddSourceBuffer_Hook(const char *filename, const char *extFilename, co
                                                                                        archive);
     };
 
-    char *contents = gsc_loader::TryLoadOverride(extFilename, Hunk_AllocateTempMemoryHighInternal);
-    return contents ? contents : callOriginal();
+    if (Config::dump_rawfile)
+    {
+        DbgPrint("GSCLoader: Dumping script %s\n", extFilename);
+        auto contents = callOriginal();
+        if (contents)
+        {
+            // Dump the script to a file
+            std::string dumpPath = std::string(DUMP_DIR) + "\\" + extFilename;
+            std::replace(dumpPath.begin(), dumpPath.end(), '/', '\\');
+            filesystem::write_file_to_disk(dumpPath.c_str(), contents, std::strlen(contents));
+            DbgPrint("GSCLoader: Dumped script to %s\n", dumpPath.c_str());
+        }
+
+        return contents;
+    }
+
+    // Check if mod is active
+    std::string modBasePath = Config::GetModBasePath();
+    if (modBasePath.empty())
+        return callOriginal();
+
+    // Build full path to override file
+    std::string overridePath = modBasePath + "\\" + extFilename;
+    std::replace(overridePath.begin(), overridePath.end(), '/', '\\');
+
+    // Try to load override file
+    std::string fileContent = filesystem::read_file_to_string(overridePath);
+    if (fileContent.empty())
+        return callOriginal();
+
+    // Allocate buffer using game's memory allocator
+    char *buffer = (char *)Hunk_AllocateTempMemoryHighInternal(fileContent.size() + 1);
+    if (!buffer)
+        return callOriginal();
+
+    // Copy content and null terminate
+    memcpy(buffer, fileContent.c_str(), fileContent.size());
+    buffer[fileContent.size()] = '\0';
+
+    DbgPrint("GSCLoader: Loaded override script: %s\n", overridePath.c_str());
+    return buffer;
 }
 
 scr_parser::scr_parser()
 {
     Scr_AddSourceBuffer_Detour = Detour(Scr_AddSourceBuffer, Scr_AddSourceBuffer_Hook);
     Scr_AddSourceBuffer_Detour.Install();
+}
+
+scr_parser::~scr_parser()
+{
+    Scr_AddSourceBuffer_Detour.Remove();
 }
 } // namespace mp
 } // namespace iw2

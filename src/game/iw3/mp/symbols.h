@@ -1,7 +1,5 @@
 #pragma once
 
-#include <climits>
-
 #include "structs.h"
 
 namespace iw3
@@ -28,9 +26,9 @@ namespace mp
 #define KEY_MASK_USE 8
 #define KEY_MASK_USERELOAD 32
 #define BUTTON_ATTACK KEY_MASK_FIRE
-#define MAX_CLIENTS 24
+#define MAX_CLIENTS 18
 
-#define ANGLE2SHORT(x) ((int)((x) * 65536 / 360) & USHRT_MAX)
+#define ANGLE2SHORT(x) ((int)((x) * 65536 / 360) & 65535)
 #define SHORT2ANGLE(x) ((x) * (360.0 / 65536))
 
 // Functions
@@ -41,14 +39,13 @@ static auto AngleNormalize360 = reinterpret_cast<float (*)(float angle)>(0x821D9
 static auto Cbuf_AddText = reinterpret_cast<void (*)(int localClientNum, const char *text)>(0x82239FD0);
 static auto Cbuf_ExecuteBuffer =
     reinterpret_cast<void (*)(int localClientNum, int controllerIndex, const char *buffer)>(0x8223AAE8);
-static auto Cmd_ExecuteSingleCommand =
-    reinterpret_cast<int (*)(int localClientNum, int controllerIndex, const char *text)>(0x8223A7A0);
 
 typedef void (*CG_DrawActive_t)(int localClientNum);
 static CG_DrawActive_t CG_DrawActive = reinterpret_cast<CG_DrawActive_t>(0x8231E6E0);
 
 static auto CG_GameMessage = reinterpret_cast<void (*)(int localClientNum, const char *msg)>(0x8230AAF0);
 static auto CG_GetPredictedPlayerState = reinterpret_cast<const playerState_s *(*)(int localClientNum)>(0x82309120);
+static auto CG_RegisterGraphics = reinterpret_cast<void (*)(int localClientNum, const char *mapname)>(0x8230D858);
 
 static auto CL_CM_LoadMap = reinterpret_cast<void (*)(const char *name)>(0x822E6E60);
 static auto CM_LoadMap = reinterpret_cast<void (*)(const char *name, unsigned int *checksum)>(0x82243940);
@@ -63,11 +60,6 @@ static Field_AdjustScroll_t Field_AdjustScroll = reinterpret_cast<Field_AdjustSc
 static auto CL_GamepadButtonEvent =
     reinterpret_cast<void (*)(int localClientNum, int controllerIndex, int key, int down, unsigned int time)>(
         0x822DD1E8);
-static auto CL_GuideKeyboardComplete = reinterpret_cast<void *(*)(int controllerIndex)>(0x822C8F28);
-
-typedef int (*CL_ControllerIndexFromClientNum_t)(int localClientNum);
-static CL_ControllerIndexFromClientNum_t CL_ControllerIndexFromClientNum =
-    reinterpret_cast<CL_ControllerIndexFromClientNum_t>(0x822CEFB0);
 
 typedef void (*CL_Input_t)(int localClientNum);
 static CL_Input_t CL_Input = reinterpret_cast<CL_Input_t>(0x822DCBC8);
@@ -141,9 +133,6 @@ static auto Dvar_RegisterInt =
 static auto Dvar_RegisterString =
     reinterpret_cast<dvar_s *(*)(const char *dvarName, const char *value, DvarFlags flags, const char *description)>(
         0x821D1040);
-typedef void (*Dvar_SetStringFromSource_t)(dvar_s *dvar, const char *value, DvarSetSource source);
-static Dvar_SetStringFromSource_t Dvar_SetStringFromSource = reinterpret_cast<Dvar_SetStringFromSource_t>(0x821D4148);
-static auto Dvar_SetIntByName = reinterpret_cast<void (*)(const char *dvarName, int value)>(0x821D47E8);
 
 typedef gentity_s *(*GetEntity_t)(scr_entref_t entref);
 static GetEntity_t GetEntity = reinterpret_cast<GetEntity_t>(0x82257F30);
@@ -157,64 +146,21 @@ static auto G_SetOrigin = reinterpret_cast<void (*)(gentity_s *ent, float *origi
 
 static auto I_strnicmp = reinterpret_cast<int (*)(const char *s0, const char *s1, int n)>(0x821CDA98);
 
-static auto Item_ListBox_Viewmax = reinterpret_cast<int (*)(itemDef_s *item)>(0x821DF128);
-typedef void (*Item_ListBox_Scroll_t)(int localClientNum, itemDef_s *item, int max, int scrollMax, int viewMax,
-                                      int delta);
-static Item_ListBox_Scroll_t Item_ListBox_Scroll = reinterpret_cast<Item_ListBox_Scroll_t>(0x821E0D28);
-typedef void (*Item_ListBox_SetCursorPos_t)(int localClientNum, itemDef_s *item, int viewMax, int newCursorPos);
-static Item_ListBox_SetCursorPos_t Item_ListBox_SetCursorPos =
-    reinterpret_cast<Item_ListBox_SetCursorPos_t>(0x821E0BE8);
+static auto Load_MapEntsPtr = reinterpret_cast<void (*)()>(0x822A9648);
 
-static auto Menus_FindByName = reinterpret_cast<menuDef_t *(*)(UiContext *dc, const char *menuName)>(0x821DE230);
-static auto Menus_OpenByName = reinterpret_cast<int (*)(UiContext *dc, const char *menuName)>(0x821E5B38);
-
-typedef void (*Party_SetDisplayMapName_t)(const char *rawMapName);
-static Party_SetDisplayMapName_t Party_SetDisplayMapName = reinterpret_cast<Party_SetDisplayMapName_t>(0x822BFAB8);
+static auto Menus_OpenByName = reinterpret_cast<void (*)(UiContext *dc, const char *menuName)>(0x821E5B38);
 
 static auto PM_FoliageSounds = reinterpret_cast<void (*)(pmove_t *pm)>(0x82335E90);
 static auto Pmove = reinterpret_cast<void (*)(pmove_t *pm)>(0x8233B470);
 static auto PmoveSingle = reinterpret_cast<void (*)(pmove_t *pm)>(0x8233A938);
-static auto PM_Accelerate =
-    reinterpret_cast<void (*)(playerState_s *ps, const pml_t *pml, const float *wishdir, float wishspeed, float accel)>(
-        0x82339640);
 
 static auto R_AddCmdDrawText =
     reinterpret_cast<void (*)(const char *text, int maxChars, Font_s *font, double x, double y, double xScale,
                               double yScale, double rotation, const float *color, int style)>(0x8216C0B8);
-static auto R_AddCmdDrawStretchPic =
-    reinterpret_cast<void (*)(float x, float y, float w, float h, float s0, float t0, float s1, float t1,
-                              const float *color, Material *material)>(0x8216BAE8);
-static auto R_GetCommandBuffer = reinterpret_cast<GfxCmdHeader *(*)(GfxRenderCommand renderCmd, int bytes)>(0x8216A640);
-
-static auto RB_DrawLinesCmd = reinterpret_cast<void (*)(GfxRenderCommandExecState *execState)>(0x821584D0);
-static auto RB_SetTessTechnique =
-    reinterpret_cast<void (*)(const Material *material, MaterialTechniqueType techType)>(0x821511F8);
-static auto rgpLineMaterial = reinterpret_cast<Material **>(0x84CD79B4);
-
 static auto R_CheckDvarModified = reinterpret_cast<int (*)(const dvar_s *dvar)>(0x8234AF50);
-static auto R_ChangeState_0 = reinterpret_cast<void (*)(GfxCmdBufState *state, unsigned int bits)>(0x82142A58);
-static auto R_DeriveNearPlaneConstantsForView = reinterpret_cast<void (*)(GfxCmdBufSourceState *source)>(0x821371E0);
-// GfxCmdBufContext is passed by value in one 64-bit register (source in the high word, state in the low word).
-static auto R_SetupPass = reinterpret_cast<void (*)(GfxCmdBufContext context, unsigned int passIndex)>(0x82134970);
-static auto R_SetPassVertexShaderStableArguments =
-    reinterpret_cast<void (*)(GfxCmdBufContext context, unsigned int argCount, const MaterialShaderArgument *args)>(
-        0x821340E8);
-static auto R_SetPassShaderObjectArguments =
-    reinterpret_cast<void (*)(GfxCmdBufContext context, unsigned int argCount, const MaterialShaderArgument *args)>(
-        0x82134538);
-static auto R_SetPassShaderPrimArguments =
-    reinterpret_cast<void (*)(GfxCmdBufContext context, unsigned int argCount, const MaterialShaderArgument *args)>(
-        0x821341B8);
 static auto R_DrawAllDynEnt = reinterpret_cast<void (*)(const GfxViewInfo *viewInfo)>(0x8215FF98);
+static auto R_GetImageList = reinterpret_cast<void (*)(ImageList *imageList)>(0x82152A58);
 static auto R_RegisterFont = reinterpret_cast<Font_s *(*)(const char *name)>(0x8216EC00);
-static auto R_TextWidth = reinterpret_cast<int (*)(const char *text, int maxChars, Font_s *font)>(0x8216EB00);
-static auto R_TextLineWrapPosition =
-    reinterpret_cast<const char *(*)(const char *text, int maxChars, unsigned int width, Font_s *font,
-                                      double scale)>(0x8216E8F8);
-static auto UI_GetFontHandle = reinterpret_cast<Font_s *(*)(int fontEnum, double scale)>(0x821EA078);
-static auto SEH_DecodeLetter =
-    reinterpret_cast<int (*)(unsigned char first, unsigned char second, int *byteCount)>(0x821FA538);
-static Font_s *const &ui_bigFont = *reinterpret_cast<Font_s **>(0x849F80A8);
 static auto R_StreamLoadFileSynchronously =
     reinterpret_cast<int (*)(const char *filename, unsigned int bytesToRead, unsigned __int8 *outData)>(0x82151510);
 
@@ -253,11 +199,6 @@ static SV_ClientThink_t SV_ClientThink = reinterpret_cast<SV_ClientThink_t>(0x82
 typedef void (*SV_BotUserMove_t)(client_t *cl);
 static SV_BotUserMove_t SV_BotUserMove = reinterpret_cast<SV_BotUserMove_t>(0x822009A8);
 
-static auto SV_AllocateClientMemory = reinterpret_cast<void (*)()>(0x82202348);
-static auto SV_SpawnServer = reinterpret_cast<void (*)(const char *server)>(0x82202B50);
-static auto PMem_Alloc = reinterpret_cast<unsigned char *(*)(unsigned int size, unsigned int alignment,
-                                                             unsigned int type, unsigned int allocType)>(0x821CFFD8);
-
 typedef playerState_s *(*SV_GameClientNum_t)(int num);
 static SV_GameClientNum_t SV_GameClientNum = reinterpret_cast<SV_GameClientNum_t>(0x82204250);
 
@@ -282,38 +223,9 @@ static auto UI_DrawTextExt =
     reinterpret_cast<void (*)(const ScreenPlacement *scrPlace, const char *text, int maxChars, Font_s *font, double x,
                               double y, int horzAlign, int vertAlign, double scale, const float *color, int style)>(
         0x821EB858);
-typedef int (*UI_FeederCount_t)(int localClientNum, itemDef_s *item, float feederID);
-static UI_FeederCount_t UI_FeederCount = reinterpret_cast<UI_FeederCount_t>(0x821EED28);
-typedef void (*UI_FeederItemColor_t)(int localClientNum, itemDef_s *item, float feederID, int index, int column,
-                                     float *color);
-static UI_FeederItemColor_t UI_FeederItemColor = reinterpret_cast<UI_FeederItemColor_t>(0x821EC420);
-typedef const char *(*UI_FeederItemText_t)(int localClientNum, itemDef_s *item, float feederID, int index,
-                                           unsigned int column, Material **handle);
-static UI_FeederItemText_t UI_FeederItemText = reinterpret_cast<UI_FeederItemText_t>(0x821EDFB0);
-typedef void (*UI_FeederSelection_t)(int localClientNum, float feederID, itemDef_s *item, int index);
-static UI_FeederSelection_t UI_FeederSelection = reinterpret_cast<UI_FeederSelection_t>(0x821EBE50);
-
-struct StreamFileName;
-struct CacheFileName;
-struct StreamFile;
-
-static auto StreamFileNameGetCacheName =
-    reinterpret_cast<void *(*)(const StreamFileName *streamFileName, CacheFileName *fileName)>(0x821CC0F8);
-static auto StreamFileOpen =
-    reinterpret_cast<HANDLE (*)(StreamFile *streamFile, const CacheFileName *fileName)>(0x821CC498);
-static auto StreamFileClose = reinterpret_cast<HANDLE (*)(StreamFile *streamFile)>(0x821CBFC0);
-
-// TU4 StringTable_Lookup; also used by the native tablelookup menu expression.
-static auto StringTable_Lookup =
-    reinterpret_cast<const char *(*)(const StringTable *, int, const char *, int)>(0x821D55D8);
 static auto UI_OpenMenu = reinterpret_cast<void (*)(int localClientNum, const char *menuName)>(0x821EA1E0);
 static auto UI_Refresh = reinterpret_cast<void (*)(int localClientNum)>(0x821F2F28);
-typedef void (*UI_RunMenuScript_t)(int localClientNum, const char **args, const char *actualScript);
-static UI_RunMenuScript_t UI_RunMenuScript = reinterpret_cast<UI_RunMenuScript_t>(0x821F0418);
 static auto UI_SafeTranslateString = reinterpret_cast<const char *(*)(char *reference)>(0x821ECA78);
-static auto UI_GetMapDisplayName = reinterpret_cast<const char *(*)(const char *mapName)>(0x821ED5A8);
-static auto UILocalVar_FindOrCreate = reinterpret_cast<UILocalVar *(*)(UILocalVarContext *, const char *)>(0x821F3638);
-static auto UILocalVar_SetString = reinterpret_cast<void (*)(UILocalVar *, const char *)>(0x821F3720);
 
 static auto va = reinterpret_cast<char *(*)(char *format, ...)>(0x821CD858);
 
@@ -321,10 +233,6 @@ static auto Jump_Check = reinterpret_cast<int (*)(pmove_t *pm, pml_t *pml)>(0x82
 static auto BG_CalculateWeaponPosition_IdleAngles =
     reinterpret_cast<void (*)(weaponState_t *ws, float *angles)>(0x8232CA78);
 static auto BG_CalculateView_IdleAngles = reinterpret_cast<void (*)(viewState_t *vs, float *angles)>(0x8232C840);
-static auto BG_CalculateWeaponAngles = reinterpret_cast<void (*)(weaponState_t *ws, float *angles)>(0x823315D8);
-static auto CG_AddViewWeapon = reinterpret_cast<void (*)(int localClientNum)>(0x822EEF28);
-static auto CalculateWeaponPosition_SaveOffsetMovement =
-    reinterpret_cast<void (*)(cg_s *cgameGlob, float *origin)>(0x822E8D30);
 
 static auto GScr_AddFieldsForClient = reinterpret_cast<void (*)()>(0x82366780);
 static auto Scr_AddClassField =
@@ -339,11 +247,7 @@ static auto Scr_GetGenericField = reinterpret_cast<void (*)(unsigned __int8 *b, 
 static auto BG_FindWeaponIndexForName = reinterpret_cast<unsigned int (*)(const char *name)>(0x8232DC38);
 
 static auto CL_CreateNewCommands = reinterpret_cast<void (*)(int localClientNum)>(0x822DCAE8);
-// Explicit return buffer for the 32-byte usercmd_s returned by CL_CreateCmd.
-static auto CL_CreateCmd = reinterpret_cast<usercmd_s *(*)(usercmd_s * cmd, int localClientNum)>(0x822DC920);
 static auto CL_FinishMove = reinterpret_cast<void (*)(int localClientNum, usercmd_s *cmd)>(0x822DA220);
-static auto AimAssist_UpdateGamePadInput =
-    reinterpret_cast<void (*)(const AimInput *input, AimOutput *output)>(0x82349FC8);
 static auto CL_GetPredictedOriginForServerTime =
     reinterpret_cast<int (*)(clientActive_t *cl, int serverTime, float *predictedOrigin, float *predictedVelocity,
                              int *bobCycle, int *movementDir)>(0x822CAA38);
@@ -352,8 +256,6 @@ static auto CL_SetStance = reinterpret_cast<void (*)(int localClientNum, int sta
 typedef void (*CG_Init_t)(int localClientNum, int serverMessageNum, int serverCommandSequence, int clientNum);
 static CG_Init_t CG_Init = reinterpret_cast<CG_Init_t>(0x8230DEA0);
 
-typedef void *(*Hunk_AllocAlignInternal_t)(size_t size, int alignment);
-static Hunk_AllocAlignInternal_t Hunk_AllocAlignInternal = reinterpret_cast<Hunk_AllocAlignInternal_t>(0x821D7438);
 static auto Hunk_AllocateTempMemoryHighInternal = reinterpret_cast<void *(*)(int size)>(0x821D7328);
 static auto Scr_AddSourceBuffer =
     reinterpret_cast<char *(*)(const char *filename, const char *extFilename, const char *codePos, bool archive)>(
@@ -361,29 +263,6 @@ static auto Scr_AddSourceBuffer =
 
 typedef int (*I_stricmp_t)(const char *s0, const char *s1);
 static I_stricmp_t I_stricmp = reinterpret_cast<I_stricmp_t>(0x821CDCC8);
-
-typedef unsigned int (*LiveStorage_ChecksumGamerStats_t)(const unsigned __int8 *playerStatsData);
-static LiveStorage_ChecksumGamerStats_t LiveStorage_ChecksumGamerStats =
-    reinterpret_cast<LiveStorage_ChecksumGamerStats_t>(0x821775F0);
-
-typedef void (*LiveStorage_ReadStats_t)(unsigned int controllerIndex);
-static LiveStorage_ReadStats_t LiveStorage_ReadStats = reinterpret_cast<LiveStorage_ReadStats_t>(0x821A27F8);
-
-typedef void (*LiveStorage_ResetStats_t)(int controllerIndex);
-static LiveStorage_ResetStats_t LiveStorage_ResetStats = reinterpret_cast<LiveStorage_ResetStats_t>(0x821A2C48);
-
-static auto LiveStorage_GetStat = reinterpret_cast<int (*)(int controllerIndex, int index)>(0x821A2430);
-
-typedef void (*LiveStorage_SetStat_t)(int controllerIndex, int index, unsigned int value);
-static LiveStorage_SetStat_t LiveStorage_SetStat = reinterpret_cast<LiveStorage_SetStat_t>(0x821A29D8);
-
-typedef void (*LiveStorage_UploadStats_t)(unsigned int controllerIndex);
-static LiveStorage_UploadStats_t LiveStorage_UploadStats = reinterpret_cast<LiveStorage_UploadStats_t>(0x821A2508);
-static auto CL_CheckForResend = reinterpret_cast<void (*)(int localClientNum)>(0x822D1870);
-static auto GamerProfile_UpdateDvarsFromProfile = reinterpret_cast<void (*)(int controllerIndex)>(0x821B3BD8);
-
-typedef int (*String_Parse_t)(const char **p, char *out, int len);
-static String_Parse_t String_Parse = reinterpret_cast<String_Parse_t>(0x821E11D0);
 
 typedef void (*G_AddEvent_t)(gentity_s *ent, int event, int eventParm);
 static G_AddEvent_t G_AddEvent = reinterpret_cast<G_AddEvent_t>(0x8224AB48);
@@ -400,20 +279,11 @@ static DB_SetXAssetName_t DB_SetXAssetName = reinterpret_cast<DB_SetXAssetName_t
 typedef const char *(*DB_GetXAssetName_t)(const XAsset *asset);
 static DB_GetXAssetName_t DB_GetXAssetName = reinterpret_cast<DB_GetXAssetName_t>(0x822B3490);
 
-typedef XAssetEntryPoolEntry *(*DB_LinkXAssetEntry_t)(XAssetEntryPoolEntry *newEntry, int allowOverride);
+typedef XAssetEntry *(*DB_LinkXAssetEntry_t)(XAssetEntry *newEntry, int allowOverride);
 static DB_LinkXAssetEntry_t DB_LinkXAssetEntry = reinterpret_cast<DB_LinkXAssetEntry_t>(0x8229FC50);
 
 typedef void (*DB_LoadXFileData_t)(unsigned __int8 *pos, unsigned int size);
 static DB_LoadXFileData_t DB_LoadXFileData = reinterpret_cast<DB_LoadXFileData_t>(0x822B1FC8);
-
-// Title-linked XAPI entry, separate from the plugin's own CreateFileA.
-typedef HANDLE (*GameCreateFileA_t)(const char *filename, DWORD desiredAccess, DWORD shareMode,
-                                    LPSECURITY_ATTRIBUTES securityAttributes, DWORD creationDisposition,
-                                    DWORD flagsAndAttributes, HANDLE templateFile);
-static GameCreateFileA_t GameCreateFileA = reinterpret_cast<GameCreateFileA_t>(0x82101FE0);
-
-typedef void (*DB_LoadXAssets_t)(XZoneInfo *zoneInfo, unsigned int zoneCount, int sync);
-static DB_LoadXAssets_t DB_LoadXAssets = reinterpret_cast<DB_LoadXAssets_t>(0x822A1318);
 
 typedef void (*DB_AllocXBlocks_t)(const unsigned int *blockSize, const char *filename, XBlock *blocks,
                                   unsigned int allocType);
@@ -455,9 +325,6 @@ static R_ShowDirtyDiscError_t R_ShowDirtyDiscError = reinterpret_cast<R_ShowDirt
 typedef int (*DB_AuthLoad_InflateInit_t)(z_stream_s *stream, bool isSecure, const char *filename);
 static DB_AuthLoad_InflateInit_t DB_AuthLoad_InflateInit = reinterpret_cast<DB_AuthLoad_InflateInit_t>(0x822B2B90);
 
-typedef void (*DB_AuthLoad_InflateEnd_t)(z_stream_s *stream);
-static DB_AuthLoad_InflateEnd_t DB_AuthLoad_InflateEnd = reinterpret_cast<DB_AuthLoad_InflateEnd_t>(0x822B2820);
-
 typedef void (*Load_XAssetListCustom_t)();
 static Load_XAssetListCustom_t Load_XAssetListCustom = reinterpret_cast<Load_XAssetListCustom_t>(0x822B20E0);
 
@@ -475,9 +342,6 @@ static DB_CancelLoadXFile_t DB_CancelLoadXFile = reinterpret_cast<DB_CancelLoadX
 
 typedef int (*inflateInit2__t)(z_stream_s *z, int w, const char *version, int stream_size);
 static inflateInit2__t inflateInit2_ = reinterpret_cast<inflateInit2__t>(0x823527B8);
-
-typedef int (*inflateEnd_t)(z_stream_s *stream);
-static inflateEnd_t inflateEnd = reinterpret_cast<inflateEnd_t>(0x82352720);
 
 typedef int (*DB_AuthLoad_Inflate_t)(z_stream_s *stream, int flush);
 static DB_AuthLoad_Inflate_t DB_AuthLoad_Inflate = reinterpret_cast<DB_AuthLoad_Inflate_t>(0x822B2F70);
@@ -564,8 +428,7 @@ typedef int (*CL_ConsolePrint_AddLine_t)(int localClientNum, int channel, const 
                                          unsigned int pixelWidth, char color, int flags);
 static CL_ConsolePrint_AddLine_t CL_ConsolePrint_AddLine = reinterpret_cast<CL_ConsolePrint_AddLine_t>(0x822E1EB8);
 
-// TU4 omits the sys argument; only bComplete remains.
-typedef void (*Scr_ShutdownSystem_t)(int bComplete);
+typedef void (*Scr_ShutdownSystem_t)(unsigned __int8 sys);
 static Scr_ShutdownSystem_t Scr_ShutdownSystem = reinterpret_cast<Scr_ShutdownSystem_t>(0x82211FD0);
 
 typedef void (*Com_InitDvars_t)();
@@ -575,15 +438,7 @@ typedef void (*Cmd_Init_t)();
 static Cmd_Init_t Cmd_Init = reinterpret_cast<Cmd_Init_t>(0x8223B228);
 
 // Variables
-static const int *cl_controller_in_use = reinterpret_cast<const int *>(0x850274B8);
-static const auto gamerSettings = reinterpret_cast<const GamerSettingState *>(0x84C01908);
-
-typedef playerStatNetworkData *controllerStatData_t;
-static controllerStatData_t controllerStatData = reinterpret_cast<controllerStatData_t>(0x84C5E238);
-
 static auto cgArray = reinterpret_cast<cg_s **>(0x823F28A0);
-static auto cg_entitiesArray = reinterpret_cast<centity_s **>(0x823F5054);
-static auto dynEntProps = reinterpret_cast<const DynEntityProps *>(0x82048404);
 static auto cgsArray = reinterpret_cast<cgs_t *>(0x823F2890);
 static auto clients = reinterpret_cast<clientActive_t **>(0x82435AB8);
 static auto clientConnections = reinterpret_cast<clientConnection_t *>(0x824302E0);
@@ -594,15 +449,8 @@ static auto g_console_field_width = reinterpret_cast<int *>(0x823A52F4);
 static auto g_console_char_height = reinterpret_cast<float *>(0x823A52F8);
 static auto historyEditLines = reinterpret_cast<field_t *>(0x8242DFD8);
 static auto cg_pmove = reinterpret_cast<pmove_t *>(0x823F6040);
-static auto clsDebug = reinterpret_cast<const clientDebug_t *>(0x82431270); // cls.debug
-
-static auto CM_BoxTrace =
-    reinterpret_cast<void (*)(trace_t *results, const float *start, const float *end, const float *mins,
-                              const float *maxs, unsigned int model, int brushmask)>(0x82240BE8);
-
 static auto cm = reinterpret_cast<clipMap_t *>(0x82A23240);
 static auto cmd_functions = reinterpret_cast<cmd_function_s *>(0x82A2335C);
-static auto cmd_args = reinterpret_cast<CmdArgs *>(0x82A2A560);
 static auto client_fields = reinterpret_cast<client_fields_s *>(0x82047A18);
 static auto dx = reinterpret_cast<DxGlobals *>(0x84CD7A80);
 static auto entity_fields = reinterpret_cast<ent_field_t *>(0x82046E00);
@@ -627,7 +475,7 @@ static DB_LoadData *g_load = reinterpret_cast<DB_LoadData *>(0x82475508);
 static const char **g_block_mem_name = reinterpret_cast<const char **>(0x823A42AC);
 static const char **g_assetNames = reinterpret_cast<const char **>(0x823A42C8);
 static const char **g_defaultAssetName = reinterpret_cast<const char **>(0x823A40F8);
-static XZoneName *g_zoneNames = reinterpret_cast<XZoneName *>(0x8270BC28);
+static const XZoneName *g_zoneNames = reinterpret_cast<XZoneName *>(0x8270BC28);
 static const unsigned int *g_zoneIndex = reinterpret_cast<const unsigned int *>(0x82536C4C);
 static XAsset **varXAsset = reinterpret_cast<XAsset **>(0x82475658);
 static XAssetHeader **varXAssetHeader = reinterpret_cast<XAssetHeader **>(0x824756E0);
@@ -641,19 +489,12 @@ static const char **var_typename = reinterpret_cast<const char **>(0x823A2820);
 static auto cgMedia = reinterpret_cast<cgMedia_t *>(0x823F28A8);
 static auto sharedUiInfo = reinterpret_cast<sharedUiInfo_t *>(0x849F8080);
 static auto scr_const = reinterpret_cast<scr_const_t *>(0x82A22F18);
-static scrVmPub_t &scrVmPub = *reinterpret_cast<scrVmPub_t *>(0x82E3B0B0);
 
 static int *g_trackLoadProgress = reinterpret_cast<int *>(0x824754FC);
 static int *g_totalSize = reinterpret_cast<int *>(0x824754F8);
 static int *g_loadedSize = reinterpret_cast<int *>(0x82475500);
 static int *g_totalExternalBytes = reinterpret_cast<int *>(0x82475504);
 static int *g_loadedExternalBytes = reinterpret_cast<int *>(0x8246F4AC);
-
-// Native SDK entry points: each title uses its own D3DDevice layout.
-static D3DDevice **gfxDevice = reinterpret_cast<D3DDevice **>(0x84CD7A88);
-static auto R_SyncRenderThread = reinterpret_cast<void (*)()>(0x8216B298);
-static auto D3D_BlockUntilIdle = reinterpret_cast<void (*)(D3DDevice *)>(0x820AA720);
-static auto D3D_Reserve = reinterpret_cast<unsigned int (*)(D3DDevice *)>(0x820AA350);
 
 void Con_ToggleConsole();
 void Con_ToggleConsoleOutput();
