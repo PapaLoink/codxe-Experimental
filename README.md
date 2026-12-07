@@ -1,6 +1,6 @@
 # CoD Xe Experimental
 
-This fork develops offline bots and persistent progression for Xbox 360 multiplayer. The first target is **Call of Duty: World at War multiplayer TU7** on a physical Xbox 360. Broader game support is a project goal.
+This fork develops offline bots and persistent progression for Xbox 360 System Link multiplayer. The first target is **Call of Duty: World at War multiplayer TU7** on a physical Xbox 360. Broader game support is a project goal.
 
 ## World at War
 
