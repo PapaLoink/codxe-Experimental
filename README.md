@@ -1,5 +1,8 @@
 # CoD Xe
 
+> [!CAUTION]
+> **Do not install or use this fork until this notice is removed.** A fresh install on a second physical Xbox 360 is planned. Public installation is on hold until that test is complete.
+
 **CoD Xe** is an open-source modding environment for the **Xbox 360** versions of older Call of Duty games.
 
 It supports both physical Xbox 360 consoles and emulation via Xenia Canary.
